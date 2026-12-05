@@ -29418,6 +29418,15 @@ const alarmReaderUnit = new THREE.Group();
 alarmDetHourSpin.add(alarmReaderUnit);   // §278 landing 5: the satellite's hour, the hour wheel's twin through the idler
 registerLabel('Alarm release reader', alarmReaderUnit);
 registerExplode(alarmReaderUnit, 0, 2, 1); // dial-side, like the disc it reads
+// §353 — the going train's draw recoil reaches these three as it reaches the
+// hour wheel (TODO 317's row): the idler meshes the hour wheel, the satellite
+// meshes the idler, and the reader rides the satellite's hour. The §36 registry
+// first sampled the beat and position axes at their own rates in §353, and saw
+// the recoil here; it is the train's, carried 1:1 from the hour wheel.
+for (const unit of ['Alarm detector idler', 'Alarm detector arbor', 'Alarm release reader'])
+  declareRestoring(unit, '*', 'two-way',
+    'geared to the hour wheel through the detector idler (1:1): the mainspring drives it forward, and the escape wheel\'s draw recoil, travelling back up the train and through the motion works, drives it back',
+    ['Mainspring drum/mainspringRibbon', 'Escape wheel/*']);
 // THE DRIVEN LIFT IS ITS OWN GROUP, and that is not tidiness. updateExplode
 // writes `position.z = baseZ` on every REGISTERED unit every frame, so a tick
 // law written onto alarmReaderUnit.position.z would be erased on the next
@@ -29920,6 +29929,18 @@ const ALARM_SEAT_STUD_R = 0.0924 / Math.cos(Math.PI / 10);                      
 const ALARM_SEAT_STUD_T = ALARM_SEAT_POST_RAD + ALARM_SEAT_STUD_R + CLEAR_MARGIN + ALARM_SEAT_SINK;
 const ALARM_SEAT_BLADE_W = 2 * SPRING_FLAT_U;                                                 // flat stock, two widths: the feeler blade's section doubled so the preload lands mid-window
 const ALARM_SEAT_PAD_R = ALARM_PIN_R;                                                          // the foot: the reader pin's own radius
+// §353 — the blade's FOOT, the end that is fixed. A blade on one round stud is
+// free to swivel about it, and the pad's foot carries a tangential friction
+// force all day (the disc is held against the reader pin's drag through it, and
+// slides under it when the alarm is set), so the blade is LOCATED by two pins: the
+// stud and a steady pin beside it, square to the arm, through a broad foot. Every
+// wall of the foot is half the arm's width, so the arm is never wider than the foot
+// that holds it: the foot is a stadium of radius stud + wall about the two pins, and
+// the pins stand two studs and one wall apart. The blade bends from the foot's FRONT
+// EDGE, which is therefore the clamp line its working length is measured from.
+const ALARM_SEAT_FOOT_WALL = ALARM_SEAT_BLADE_W / 2;
+const ALARM_SEAT_FOOT_R = ALARM_SEAT_STUD_R + ALARM_SEAT_FOOT_WALL;                            // the foot's stadium radius about each pin
+const ALARM_SEAT_STEADY_D = 2 * ALARM_SEAT_STUD_R + ALARM_SEAT_FOOT_WALL;                      // stud to steady pin, centre to centre
 const ALARM_SEAT_BLADE_Z = ALARM_DISC_TOP + CLEAR_MARGIN + ALARM_SEAT_SINK;                   // the blade's underside: one margin over the rim's teeth, plus the sink so a plane one margin off a plane never reads as the margin's own edge
 const ALARM_SEAT_TRACK_CLEAR = ALARM_TRACK_RMID + ALARM_TRACK_HALFW + CLEAR_MARGIN;           // the blade's line keeps this far from the axis: the raised track plus a margin
 const ALARM_SEAT_PAD_RADIUS = (ALARM_SEAT_TRACK_CLEAR + _discRootR) / 2;                      // the foot lands mid-way across the smooth annulus, track edge to root circle
@@ -29963,18 +29984,8 @@ let ALARM_SEAT = null;   // the published hold arithmetic — filled by the buil
     web.position.set(f.u.x * (webIn + webOut) / 2, f.u.y * (webIn + webOut) / 2, ALARM_SEAT_BOT + ALARM_SEAT_T / 2);
     web.rotation.z = f.phi;
     alarmSeatUnit.add(web);
-    if (k === 0) {
-      // the first post also carries the pad's stud, on a short tangential bar
-      const barSpan = ALARM_SEAT_STUD_T + ALARM_SEAT_STUD_R + ALARM_SEAT_POST_RAD;   // from the post's far edge to the stud's far edge
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(2 * ALARM_SEAT_POST_RAD, barSpan, ALARM_SEAT_T), MATS.nickel);
-      bar.name = 'alarmSeatBar';
-      const mid = (ALARM_SEAT_POST_RAD - (ALARM_SEAT_STUD_T + ALARM_SEAT_STUD_R)) / 2;   // tangential centre of the bar: the post's far edge to the stud's far edge
-      bar.position.set(f.u.x * ALARM_SEAT_POST_R + f.t.x * mid, f.u.y * ALARM_SEAT_POST_R + f.t.y * mid, ALARM_SEAT_BOT + ALARM_SEAT_T / 2);
-      bar.rotation.z = f.phi;
-      alarmSeatUnit.add(bar);
-    }
   }
-  // --- the pad's blade ---
+  // --- the pad's blade: its line, its two fixings ---
   const f = frames[0];
   const S = { x: f.u.x * ALARM_SEAT_POST_R - f.t.x * ALARM_SEAT_STUD_T, y: f.u.y * ALARM_SEAT_POST_R - f.t.y * ALARM_SEAT_STUD_T };   // the stud, on the bar, away from the post
   const rS = Math.hypot(S.x, S.y);
@@ -29985,32 +29996,44 @@ let ALARM_SEAT = null;   // the published hold arithmetic — filled by the buil
   const e = { x: -cosPhi * sHat.x + sinPhi * away.x, y: -cosPhi * sHat.y + sinPhi * away.y };   // the blade's direction: inward, turned until its line clears the track by a margin
   const L = rS * cosPhi - Math.sqrt(Math.pow(ALARM_SEAT_PAD_RADIUS, 2) - Math.pow(ALARM_SEAT_TRACK_CLEAR, 2));   // stud to the foot's centre, the first crossing of the pad's radius
   const Pt = { x: S.x + e.x * L, y: S.y + e.y * L };
+  // §353: the steady pin, square to the arm on the side away from the post (the
+  // post stands beside the stud on the other side), and the clamp line at the
+  // foot's front edge — the arm's working length runs from there to the pad.
+  const n0 = { x: -e.y, y: e.x };
+  const postC = { x: f.u.x * ALARM_SEAT_POST_R, y: f.u.y * ALARM_SEAT_POST_R };
+  const nAway = (n0.x * (S.x - postC.x) + n0.y * (S.y - postC.y)) > 0 ? n0 : { x: -n0.x, y: -n0.y };
+  const Q = { x: S.x + nAway.x * ALARM_SEAT_STEADY_D, y: S.y + nAway.y * ALARM_SEAT_STEADY_D };
+  const xClamp = ALARM_SEAT_FOOT_R;                            // along the arm from the pins' line
+  const Lw = L - xClamp;                                       // the working length: clamp line to the pad's centre
+  // the bar carries both fixings: from the post's far edge (+t) to the far edge
+  // of the farthest fixing along −t, and the fixings stand inside its width
+  const tOf = (P) => (P.x - postC.x) * f.t.x + (P.y - postC.y) * f.t.y;
+  const uOf = (P) => (P.x - postC.x) * f.u.x + (P.y - postC.y) * f.u.y;
+  const tMin = Math.min(tOf(S), tOf(Q)) - ALARM_SEAT_STUD_R;
+  {
+    const barSpan = ALARM_SEAT_POST_RAD - tMin;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(2 * ALARM_SEAT_POST_RAD, barSpan, ALARM_SEAT_T), MATS.nickel);
+    bar.name = 'alarmSeatBar';
+    const mid = (ALARM_SEAT_POST_RAD + tMin) / 2;              // tangential centre of the bar: the post's far edge to the farthest fixing's far edge
+    bar.position.set(postC.x + f.t.x * mid, postC.y + f.t.y * mid, ALARM_SEAT_BOT + ALARM_SEAT_T / 2);
+    bar.rotation.z = f.phi;
+    alarmSeatUnit.add(bar);
+  }
   const zBladeMid = ALARM_SEAT_BLADE_Z + SPRING_FLAT_U / 2;
-  const stud = new THREE.Mesh(new THREE.CylinderGeometry(ALARM_SEAT_STUD_R, ALARM_SEAT_STUD_R, (zBladeMid + SPRING_FLAT_U / 2) - (ALARM_SEAT_BOT + ALARM_SEAT_T / 2), 10), MATS.nickel);
-  stud.name = 'alarmSeatBladeStud';
-  stud.rotation.x = Math.PI / 2;
-  stud.position.set(S.x, S.y, ((zBladeMid + SPRING_FLAT_U / 2) + (ALARM_SEAT_BOT + ALARM_SEAT_T / 2)) / 2);
-  alarmSeatUnit.add(stud);
-  const bladeGeo = new THREE.BoxGeometry(L + ALARM_SEAT_PAD_R, ALARM_SEAT_BLADE_W, SPRING_FLAT_U);
-  bladeGeo.translate((L + ALARM_SEAT_PAD_R) / 2, 0, 0);       // origin at the clamped end, the tip one foot-radius past the foot's centre
-  const blade = new THREE.Mesh(bladeGeo, MATS.blueSteel);
-  blade.name = 'alarmSeatBlade';
-  blade.position.set(S.x, S.y, zBladeMid);
-  blade.rotation.z = Math.atan2(e.y, e.x);
-  alarmSeatUnit.add(blade);
-  const footH = ALARM_SEAT_BLADE_Z - (ALARM_DISC_TOP - ALARM_SEAT_SINK);   // from the blade's underside down to the sink into the face
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(ALARM_SEAT_PAD_R, ALARM_SEAT_PAD_R, footH, 12), MATS.steel);
-  foot.name = 'alarmSeatPad';
-  foot.rotation.x = Math.PI / 2;
-  foot.position.set(Pt.x, Pt.y, ALARM_SEAT_BLADE_Z - footH / 2);
-  alarmSeatUnit.add(foot);
+  for (const [P, nm] of [[S, 'alarmSeatBladeStud'], [Q, 'alarmSeatSteadyPin']]) {
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(ALARM_SEAT_STUD_R, ALARM_SEAT_STUD_R, (zBladeMid + SPRING_FLAT_U / 2) - (ALARM_SEAT_BOT + ALARM_SEAT_T / 2), 10), MATS.nickel);
+    pin.name = nm;
+    pin.rotation.x = Math.PI / 2;
+    pin.position.set(P.x, P.y, ((zBladeMid + SPRING_FLAT_U / 2) + (ALARM_SEAT_BOT + ALARM_SEAT_T / 2)) / 2);
+    alarmSeatUnit.add(pin);
+  }
   // --- the arithmetic, published ---
   const rEff = (a, b) => (2 / 3) * (Math.pow(b, 3) - Math.pow(a, 3)) / (Math.pow(b, 2) - Math.pow(a, 2));     // friction-effective radius of an annulus
   const seatR_u = rEff(ALARM_SEAT_BORE, ALARM_SEAT_R_RELIEF);                 // CONSERVATIVE: the annulus the relief leaves whole all the way round
   const padR_u = Math.hypot(Pt.x, Pt.y);
   const pinF_N = ALARM_FEELER_SPRING.pinF_mN_riding / 1000;
   const drag_Nmm = MU_STEEL * pinF_N * (ALARM_TRACK_RMID * UNIT_MM);
-  const k = cantileverK_N_per_m(ALARM_SEAT_BLADE_W, SPRING_FLAT_U, L);
+  const k = cantileverK_N_per_m(ALARM_SEAT_BLADE_W, SPRING_FLAT_U, Lw);   // §353: over the WORKING length, clamp line to pad
   // TODO 260 — THE RAMP'S LENGTH IS SOLVED HERE, from the pad's own ceiling.
   // The hold is μ·[(F_pin + F_pad)·r_seat + F_pad·r_pad], and what it must clear
   // is the largest force the pin puts on the disc: no longer the flat track's
@@ -30023,7 +30046,7 @@ let ALARM_SEAT = null;   // the published hold arithmetic — filled by the buil
   // and tan θ follows from it, and the ramp's run from tan θ. The steepest
   // ramp — the shortest — the seat can hold; nothing here is a chosen angle.
   const strainCap = 0.9 * SPRING_SIGMA_Y_PA / STEEL_E_PA;
-  const padCap_N = Math.min(strainCap * 2 * Math.pow(L, 2) / (3 * SPRING_FLAT_U) * k * U, SELECTOR_DETENT_WINDOW_MN[1] / 1000);   // strain = 3·t·preload/(2·L²), preload = F/(k·U)
+  const padCap_N = Math.min(strainCap * 2 * Math.pow(Lw, 2) / (3 * SPRING_FLAT_U) * k * U, SELECTOR_DETENT_WINDOW_MN[1] / 1000);   // strain = 3·t·preload/(2·L²), preload = F/(k·U)
   const climb_N = MU_STEEL * ((pinF_N + padCap_N) * seatR_u + padCap_N * padR_u) / (ALARM_SPRING_HEADROOM * ALARM_TRACK_RMID);
   const climbRatio = climb_N / pinF_N;                                        // (tan θ + μ)/(1 − μ·tan θ)
   const tanTheta = (climbRatio - MU_STEEL) / (1 + MU_STEEL * climbRatio);   // the inverse of ALARM_DETECTOR_LAWS.climbRatio at MU_STEEL
@@ -30068,12 +30091,74 @@ let ALARM_SEAT = null;   // the published hold arithmetic — filled by the buil
   const decoupled = Object.freeze({ hold_Nmm: holdAt(FRICTION.muTooth.favourable), climb_Nmm: climbAt(FRICTION.muTooth.adverse),
     ratio: holdAt(FRICTION.muTooth.favourable) / climbAt(FRICTION.muTooth.adverse) });
   const preload_u = padF_N / k / U;
-  const strain = 3 * (SPRING_FLAT_U * U) * (preload_u * U) / (2 * Math.pow(L * U, 2));
+  const strain = 3 * (SPRING_FLAT_U * U) * (preload_u * U) / (2 * Math.pow(Lw * U, 2));
+  // --- §353: the blade, cut FLAT and drawn as it stands LOADED ---
+  // The plan outline in the blade's frame (x along the arm from the pins' line,
+  // y across it): the foot's stadium about the two pins, the arm at its width
+  // forward from the clamp line, and a round nose of the pad's radius over the
+  // pad. Clamped flat at the foot and pressed up at the pad by its solved force,
+  // the arm takes the tip-loaded cantilever's own curve, w(s) = δ·s²(3Lw − s)/(2Lw³),
+  // δ the preload: the picture IS the arithmetic, never a bend that looks right.
+  // Past the pad's centre the nose carries no moment and runs on straight.
+  const qy = nAway.x * n0.x + nAway.y * n0.y > 0 ? 1 : -1;      // the steady pin's side in the blade frame (+y is n0)
+  const yQ = qy * ALARM_SEAT_STEADY_D, hw = ALARM_SEAT_BLADE_W / 2, Rf = ALARM_SEAT_FOOT_R, Rn = ALARM_SEAT_PAD_R;
+  const yLo = Math.min(0, yQ), yHi = Math.max(0, yQ);
+  const xs = L - Math.sqrt(Rn * Rn - hw * hw);                 // where the arm's edges meet the nose's circle
+  const nArm = 32, nArc = 12, ring = [];
+  const arc = (cx, cy, r, a0, a1, n, skipFirst) => { for (let i = skipFirst ? 1 : 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; ring.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } };
+  // counter-clockwise from the foot's back edge: the low lobe round its bottom
+  // to where the arm's −y edge leaves it (or to the foot's straight front edge,
+  // when the steady pin's lobe is the low one), the arm out, the nose round the
+  // far side of the pad, the arm back, the high lobe round its top, the back edge
+  const xArmLo = yLo < -hw ? Rf : Math.sqrt(Rf * Rf - Math.pow(-hw - yLo, 2));
+  const xArmHi = yHi > hw ? Rf : Math.sqrt(Rf * Rf - Math.pow(hw - yHi, 2));
+  if (yLo < -hw) { arc(0, yLo, Rf, Math.PI, 2 * Math.PI, 2 * nArc); ring.push([Rf, -hw]); }
+  else arc(0, yLo, Rf, Math.PI, 2 * Math.PI - Math.asin((hw + yLo) / Rf), 2 * nArc);
+  for (let i = 1; i < nArm; i++) ring.push([xArmLo + (xs - xArmLo) * i / nArm, -hw]);
+  arc(L, 0, Rn, -Math.PI + Math.asin(hw / Rn), Math.PI - Math.asin(hw / Rn), 4 * nArc);
+  for (let i = nArm - 1; i >= 1; i--) ring.push([xArmHi + (xs - xArmHi) * i / nArm, hw]);
+  if (yHi > hw) { ring.push([Rf, hw]); arc(0, yHi, Rf, 0, Math.PI, 2 * nArc); }
+  else arc(0, yHi, Rf, Math.asin((hw - yHi) / Rf), Math.PI, 2 * nArc);
+  const bladeShape = new THREE.Shape(ring.map(([x, y]) => new THREE.Vector2(x, y)));
+  for (const P of [0, yQ]) { const h = new THREE.Path(); h.absarc(0, P, ALARM_SEAT_STUD_R, 0, Math.PI * 2, true); bladeShape.holes.push(h); }   // the two pins pass through the foot
+  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: SPRING_FLAT_U, bevelEnabled: false, curveSegments: nArc });
+  const bendW = (x) => {
+    if (x <= xClamp) return 0;
+    if (x <= L) { const s = x - xClamp; return preload_u * s * s * (3 * Lw - s) / (2 * Math.pow(Lw, 3)); }
+    return preload_u * (1 + 3 * (x - L) / (2 * Lw));         // past the load the nose runs on along the tip's slope
+  };
+  {
+    const pos = bladeGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) + bendW(pos.getX(i)));
+    pos.needsUpdate = true; bladeGeo.computeVertexNormals();
+  }
+  const blade = new THREE.Mesh(bladeGeo, MATS.blueSteel);
+  blade.name = 'alarmSeatBlade';
+  blade.position.set(S.x, S.y, ALARM_SEAT_BLADE_Z);
+  blade.rotation.z = Math.atan2(e.y, e.x);
+  blade.userData.bend = Object.freeze({ xClamp, L, Lw, preload_u });   // §353: what the drawn curve is, for the instrument that holds it
+  alarmSeatUnit.add(blade);
+  // the pad: from the blade's underside where it stands loaded (δ over the clamp's
+  // plane) down to the sink into the disc's face
+  const footH = ALARM_SEAT_BLADE_Z + bendW(L) - (ALARM_DISC_TOP - ALARM_SEAT_SINK);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(ALARM_SEAT_PAD_R, ALARM_SEAT_PAD_R, footH, 12), MATS.steel);
+  foot.name = 'alarmSeatPad';
+  foot.rotation.x = Math.PI / 2;
+  foot.position.set(Pt.x, Pt.y, ALARM_SEAT_BLADE_Z + bendW(L) - footH / 2);
+  alarmSeatUnit.add(foot);
+  // §353 — THE SWIVEL. The pad's friction on the disc acts along the disc's
+  // tangent at the pad, at most μ·F_pad at the adverse corner; about the stud it
+  // is a moment the steady pin answers as a couple over the pins' spacing.
+  const tPad = { x: -Pt.y / Math.hypot(Pt.x, Pt.y), y: Pt.x / Math.hypot(Pt.x, Pt.y) };
+  const swivelArm_u = Math.abs((Pt.x - S.x) * tPad.y - (Pt.y - S.y) * tPad.x);
+  const swivelTq_Nmm = MU_STEEL * padF_N * swivelArm_u * UNIT_MM;
+  const steadyF_mN = 1000 * swivelTq_Nmm / (ALARM_SEAT_STEADY_D * UNIT_MM);   // the couple's force at each pin
   ALARM_SEAT = Object.freeze({
     padF_mN: padF_N * 1000, seatR_u, padR_u, holdTq_Nmm: hold_Nmm, dragTq_Nmm: drag_Nmm,
     climbTq_Nmm: climb_Nmm, climbF_mN: climb_N * 1000, rampTan: tanTheta, rampRun_rad: ALARM_NOTCH_RAMP, strainCap, corners, decoupled,
     rampInTan: tanIn, rampInRun_rad: ALARM_NOTCH_RAMP_IN, driveInTq_Nmm: driveInAt(MU_STEEL), climbInTq_Nmm: climbInAt(MU_STEEL),
-    bladeL_u: L, bladeW_u: ALARM_SEAT_BLADE_W, bladeT_u: SPRING_FLAT_U, k_N_per_m: k, preload_u, strain,
+    bladeL_u: Lw, bladeStudToPad_u: L, bladeW_u: ALARM_SEAT_BLADE_W, bladeT_u: SPRING_FLAT_U, k_N_per_m: k, preload_u, strain,
+    footR_u: ALARM_SEAT_FOOT_R, steadyD_u: ALARM_SEAT_STEADY_D, swivelArm_u, swivelTq_Nmm, steadyF_mN,
     postR_u: ALARM_SEAT_POST_R, postRad_u: ALARM_SEAT_POST_RAD, postL_u: ALARM_SEAT_POST_L,
     plateBore_u: ALARM_SEAT_BORE, plateOut_u: ALARM_SEAT_R_OUT, plateRelief_u: ALARM_SEAT_R_RELIEF, reliefHalf_rad: ALARM_SEAT_RELIEF_HALF,
   });
@@ -30095,12 +30180,12 @@ let ALARM_SEAT = null;   // the published hold arithmetic — filled by the buil
   say('posts stand off the governing reach (setting wheel/disc tips, sleeve flat, selector ring)', ALARM_SEAT_POST_R - ALARM_SEAT_POST_RAD - _seatPostReach >= CLEAR_MARGIN + ALARM_SEAT_SINK - 1e-9, `${(ALARM_SEAT_POST_R - ALARM_SEAT_POST_RAD - _seatPostReach).toFixed(4)}`, `≥ ${CLEAR_MARGIN + ALARM_SEAT_SINK}`);
   say('stud clears its post', ALARM_SEAT_STUD_T - ALARM_SEAT_POST_RAD - ALARM_SEAT_STUD_R >= CLEAR_MARGIN - 1e-9, `${(ALARM_SEAT_STUD_T - ALARM_SEAT_POST_RAD - ALARM_SEAT_STUD_R).toFixed(4)}`, `≥ ${CLEAR_MARGIN}`);
   declareTransfer('alarm release: the seat pad (bracket blade → the disc’s face)', {
-    unit: 'Alarm release seat', meshes: ['alarmSeatBlade', 'alarmSeatBladeStud', 'alarmSeatPad'], idiom: 'groundedBlade',
+    unit: 'Alarm release seat', meshes: ['alarmSeatBlade', 'alarmSeatBladeStud', 'alarmSeatSteadyPin', 'alarmSeatPad'], idiom: 'groundedBlade',
     load: { value: padF_N * 1000, unit: 'mN',
       source: 'SOLVED from the hold: μ·[(F_pin + F_pad)·r_seat + F_pad·r_pad] must clear the largest force the reader pin puts on the disc — the CLIMB out of the notch, F_pin·(tan θ + μ)/(1 − μ·tan θ), which is ≥ the flat track’s drag μ·F_pin — by ALARM_SPRING_HEADROOM (TODO 260: the pad is the blade’s strain cap and the ramp’s slope is what that cap holds), with r_seat the friction-effective radius of the plate annulus the relief leaves whole and r_pad the foot’s own radius; the blade’s preload is that force over its 3EI/L³' },
-    quantities: { armIn_u: L, armOut_u: L, ratio: 1, k_N_per_m: k, preload_u, strain, seatR_u, padR_u, holdTq_Nmm: hold_Nmm, dragTq_Nmm: drag_Nmm, headroom: hold_Nmm / drag_Nmm, climbTq_Nmm: climb_Nmm, climbHeadroom: hold_Nmm / climb_Nmm, rampTan: tanTheta, rampInTan: tanIn, driveInTq_Nmm: driveInAt(MU_STEEL), driveHeadroom: hold_Nmm / driveInAt(MU_STEEL) },
+    quantities: { armIn_u: Lw, armOut_u: Lw, ratio: 1, k_N_per_m: k, preload_u, strain, seatR_u, padR_u, holdTq_Nmm: hold_Nmm, dragTq_Nmm: drag_Nmm, headroom: hold_Nmm / drag_Nmm, climbTq_Nmm: climb_Nmm, climbHeadroom: hold_Nmm / climb_Nmm, rampTan: tanTheta, rampInTan: tanIn, driveInTq_Nmm: driveInAt(MU_STEEL), driveHeadroom: hold_Nmm / driveInAt(MU_STEEL) },
     envelope: { name: 'SELECTOR_DETENT_WINDOW_MN', value: padF_N * 1000 },
-    why: `a grounded blade pressing its own foot is the groundedBlade idiom at ratio 1. It seats ${(padF_N * 1000).toFixed(2)} mN on the disc’s face at r ${padR_u.toFixed(3)}, which with the pin’s ${ALARM_FEELER_SPRING.pinF_mN_riding.toFixed(2)} mN on a GROUNDED plate (r_eff ${seatR_u.toFixed(3)}) holds ${hold_Nmm.toExponential(3)} N·mm against ${drag_Nmm.toExponential(3)} of drag — ${(hold_Nmm / drag_Nmm).toFixed(2)}× — and ${climb_Nmm.toExponential(3)} of climb out of the notch (the ramp at tan θ ${tanTheta.toFixed(4)}), ${(hold_Nmm / climb_Nmm).toFixed(2)}×, and the same ${driveInAt(MU_STEEL).toExponential(3)} of drive from the pin falling down the steeper entry flank (tan θ ${tanIn.toFixed(4)}, TODO 261), with a preload of ${preload_u.toFixed(4)} u on a ${L.toFixed(3)} blade at ${(100 * strain / (SPRING_SIGMA_Y_PA / STEEL_E_PA)).toFixed(0)}% of the stock’s strain limit`,
+    why: `a grounded blade pressing its own foot is the groundedBlade idiom at ratio 1. It seats ${(padF_N * 1000).toFixed(2)} mN on the disc’s face at r ${padR_u.toFixed(3)}, which with the pin’s ${ALARM_FEELER_SPRING.pinF_mN_riding.toFixed(2)} mN on a GROUNDED plate (r_eff ${seatR_u.toFixed(3)}) holds ${hold_Nmm.toExponential(3)} N·mm against ${drag_Nmm.toExponential(3)} of drag — ${(hold_Nmm / drag_Nmm).toFixed(2)}× — and ${climb_Nmm.toExponential(3)} of climb out of the notch (the ramp at tan θ ${tanTheta.toFixed(4)}), ${(hold_Nmm / climb_Nmm).toFixed(2)}×, and the same ${driveInAt(MU_STEEL).toExponential(3)} of drive from the pin falling down the steeper entry flank (tan θ ${tanIn.toFixed(4)}, TODO 261), with a preload of ${preload_u.toFixed(4)} u on a ${Lw.toFixed(3)} blade (its working length, the foot's front edge to the pad; the steady pin beside the stud answers the pad's swivel, ${swivelTq_Nmm.toExponential(3)} N·mm, at ${steadyF_mN.toFixed(2)} mN a pin) at ${(100 * strain / (SPRING_SIGMA_Y_PA / STEEL_E_PA)).toFixed(0)}% of the stock’s strain limit`,
   });
 }
 // TODO 144 — WHAT HOLDS THE DISC, accounted. The disc's law is alarmNotchA():
@@ -30137,6 +30222,8 @@ function alarmSetHoldRecord() {
       rampInTan: ALARM_SEAT.rampInTan, rampInRun_rad: ALARM_SEAT.rampInRun_rad,   // TODO 261: the entry flank, steeper, and the loads it puts on the disc
       driveInTq_Nmm: ALARM_SEAT.driveInTq_Nmm, climbInTq_Nmm: ALARM_SEAT.climbInTq_Nmm,
       corners: ALARM_SEAT.corners, decoupled: ALARM_SEAT.decoupled,   // TODO 260: hold ÷ climb at each of muTooth's corners, and the decoupled worst
+      bladeL_u: ALARM_SEAT.bladeL_u, k_N_per_m: ALARM_SEAT.k_N_per_m, footR_u: ALARM_SEAT.footR_u, steadyD_u: ALARM_SEAT.steadyD_u,   // §353: the blade's working length and stiffness, and its two-pin foot
+      swivelArm_u: ALARM_SEAT.swivelArm_u, swivelTq_Nmm: ALARM_SEAT.swivelTq_Nmm, steadyF_mN: ALARM_SEAT.steadyF_mN,   // §353: the pad's friction about the stud, and the couple the steady pin answers it with
       padF_mN: ALARM_SEAT.padF_mN, seatR_u: ALARM_SEAT.seatR_u, padR_u: ALARM_SEAT.padR_u,
       preload_u: ALARM_SEAT.preload_u, strain: ALARM_SEAT.strain,
     });
