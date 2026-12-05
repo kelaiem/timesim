@@ -29418,6 +29418,15 @@ const alarmReaderUnit = new THREE.Group();
 alarmDetHourSpin.add(alarmReaderUnit);   // §278 landing 5: the satellite's hour, the hour wheel's twin through the idler
 registerLabel('Alarm release reader', alarmReaderUnit);
 registerExplode(alarmReaderUnit, 0, 2, 1); // dial-side, like the disc it reads
+// §353 — the going train's draw recoil reaches these three as it reaches the
+// hour wheel (TODO 317's row): the idler meshes the hour wheel, the satellite
+// meshes the idler, and the reader rides the satellite's hour. The §36 registry
+// first sampled the beat and position axes at their own rates in §353, and saw
+// the recoil here; it is the train's, carried 1:1 from the hour wheel.
+for (const unit of ['Alarm detector idler', 'Alarm detector arbor', 'Alarm release reader'])
+  declareRestoring(unit, '*', 'two-way',
+    'geared to the hour wheel through the detector idler (1:1): the mainspring drives it forward, and the escape wheel\'s draw recoil, travelling back up the train and through the motion works, drives it back',
+    ['Mainspring drum/mainspringRibbon', 'Escape wheel/*']);
 // THE DRIVEN LIFT IS ITS OWN GROUP, and that is not tidiness. updateExplode
 // writes `position.z = baseZ` on every REGISTERED unit every frame, so a tick
 // law written onto alarmReaderUnit.position.z would be erased on the next

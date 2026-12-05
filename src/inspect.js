@@ -8840,6 +8840,7 @@ export async function buildSweptRegistry(clock, {
           from: 'oscillates', reversed,
           reversedVia: reversed ? 'arc' : undefined,         // turned one way then the other
           _confirm: reversed ? { type: 'arc', axes: [...arcFlipAxes], cx, cy, rW } : undefined,
+          _arcFit: { cx, cy, rW },   // §353: the reversal pass asks every fitted part the arc question, whatever hull it took
         });
         continue;
       }
@@ -8851,6 +8852,7 @@ export async function buildSweptRegistry(clock, {
         declaredRad: dilate || undefined,
         coverage: full ? 1 : +(bins.reduce((a, b) => a + b, 0) / THETA_BINS).toFixed(4),
         _confirm: reversed ? { type: 'arc', axes: [...arcFlipAxes], cx, cy, rW } : undefined,
+        _arcFit: { cx, cy, rW },
       });
     }
   }
@@ -9093,105 +9095,119 @@ export async function buildSweptRegistry(clock, {
   }
   for (const vol of volumes) delete vol._fine;
 
-  // TODO 43 (3) — THE REVERSAL CONFIRM PASS, §36 job B's shape applied to
-  // the `reversed` flag: a coarse-walk sign flip is a report, and only a
-  // flip that REPRODUCES at a 4× finer look at its own axis becomes the
-  // verdict §48 consumes. What this separates: a true reciprocation flips
-  // at every sampling rate, while an ALIASED flip — a genuine circular
-  // orbit stepped past its Nyquist rate, the crown's knurl teeth under
-  // alarmWind's 6.42 turns at 210°/step — evaporates the moment the rate
-  // resolves the path. Only the FLAG is patched: the hulls above were
-  // validated as built, and a path hull is sound for a mover whether or
-  // not it reciprocates, so kind and boxes stay exactly what the
-  // containment walk approved. These mini-walks run AFTER both standing
-  // walks so neither's pose history moves (the two-walk rule above); their
-  // own poses land on whatever cumulative state the standing walks left,
-  // which is the right frame for the question asked — reciprocation
-  // reproduces at any parity, absolute pose does not matter to a sign.
-  // TODO 7's caveat stands one level up: sampling still cannot BOUND
-  // motion; this pass removes a class of false positives, not the class
-  // of false negatives.
+  // §353 — THE REVERSAL PASS, AT EACH AXIS'S OWN RATE. The `reversed` flag
+  // (what §48's restoring audit consumes) used to be decided by the coarse walk
+  // — every axis at the same perAxis (12) samples — and then confirmed at 4×
+  // that. A uniform rate is blind in BOTH directions, and both were measured:
+  //   · a fast excursion inside one axis falls between twelve samples. The
+  //     alarm release feeler dips at the notch for 5 of the train axis's 96
+  //     steps; the twelfth-rate walk caught it only because sample 7/11 landed
+  //     inside the dip, and §353's steeper ramp (a re-derived seat spring)
+  //     ended the dip 0.001 of the axis before that sample.
+  //   · a periodic axis sampled near its own period ALIASES to stillness. At
+  //     29 a sample the strike axis lands on one phase of each of its 28
+  //     strikes and the hammer reads still — which is exactly why that axis
+  //     declares n = 109, coprime to the strike count.
+  // An axis's `n` is the rate its author sized to resolve its own fast
+  // features (the strike's coprime 109, the train's 96, the wind's 720), so it
+  // is the rate this question is asked at: every axis is entered canonically
+  // (TODO 54) and walked at its own n, and every part is asked — the ones the
+  // coarse walk saw still too, since a dip between its samples is precisely
+  // what it cannot see. A part with a circle fit — a revolve, or an
+  // oscillator the coarse walk gave a path hull — keeps the arc test about its
+  // fitted centre (TODO 317's hysteresis, `arcTrackReverses`: asked as a track,
+  // a wheel's tooth recoil reads under its deadband and the escape, third and
+  // fourth wheels went stale); everything else takes the
+  // centroid track test (TODO 43 (2): over DISTINCT positions, so a seam's
+  // duplicates do not bias it). A rigid part's centroid is its local centroid
+  // through its matrix, so the walk costs a matrix product per part per pose,
+  // keyed on the geometry and its version so a morph is re-read.
+  // Only the FLAG is decided here: the hulls were validated as built, and a
+  // path hull is sound for a mover whether or not it reciprocates. TODO 7's
+  // caveat stands: sampling still cannot BOUND motion; it now asks at the
+  // rate each axis says its motion needs.
   {
-    const pending = volumes.filter((v) => v._confirm);
-    if (pending.length) {
-      const nFine = perAxis * 4;
-      const byAxis = new Map();
-      for (const v of pending) {
-        v._confirmedIn = new Set();
-        for (const ai of v._confirm.axes) {
-          if (!byAxis.has(ai)) byAxis.set(ai, []);
-          byAxis.get(ai).push(v);
+    const localCen = new Map();   // geometry → { version, c: [x, y, z] }
+    const cenOf = (m) => {
+      const g = m.geometry, pos = g.getAttribute('position');
+      let rec = localCen.get(g);
+      if (!rec || rec.version !== pos.version || rec.count !== pos.count) {
+        const seen = new Set(); let sx = 0, sy = 0, sz = 0, n = 0;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const key = Math.round(x * CEN_KEY_Q) + ',' + Math.round(y * CEN_KEY_Q) + ',' + Math.round(z * CEN_KEY_Q);
+          if (seen.has(key)) continue;
+          seen.add(key); sx += x; sy += y; sz += z; n++;
         }
+        rec = { version: pos.version, count: pos.count, c: n ? [sx / n, sy / n, sz / n] : [0, 0, 0] };
+        localCen.set(g, rec);
       }
-      for (const [ai, list] of byAxis) {
-        const axis = axes[ai];
-        const tracks = new Map(list.map((v) => [v, []]));
-        let k = 0;
-        for (let s = 0; s < nFine; s++) {
-          clock.setPose(axis.pose(s / (nFine - 1), clock));
-          for (const v of list) {
-            const m = v.mesh;
-            if (v._confirm.type === 'arc') {
-              const pos = m.geometry.getAttribute('position');
-              _wv.fromBufferAttribute(pos, 0).applyMatrix4(m.matrixWorld);
-              tracks.get(v).push(Math.atan2(_wv.y - v._confirm.cy, _wv.x - v._confirm.cx));
-            } else {
-              const pos = m.geometry.getAttribute('position');
-              const seen = new Set();
-              let sx = 0, sy = 0, sz = 0, n = 0;
-              for (let i = 0; i < pos.count; i++) {
-                _wv.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-                const key = Math.round(_wv.x * CEN_KEY_Q) + ',' + Math.round(_wv.y * CEN_KEY_Q) + ',' + Math.round(_wv.z * CEN_KEY_Q);
-                if (seen.has(key)) continue;
-                seen.add(key);
-                sx += _wv.x; sy += _wv.y; sz += _wv.z; n++;
+      _wv.set(rec.c[0], rec.c[1], rec.c[2]).applyMatrix4(m.matrixWorld);
+      return [_wv.x, _wv.y, _wv.z];
+    };
+    const sizeOf = (v) => {
+      const g = v.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox();
+      const b = g.boundingBox; return Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
+    };
+    const asked = volumes.filter((v) => v.mesh && (v.kind === 'revolve' || v.kind === 'path' || v.kind === 'static' || v.kind === 'approx'));
+    // a part with a circle fit (a revolve, or one the coarse walk saw oscillate
+    // and gave a path hull) is asked the ARC question about that fit; a
+    // translating or still part, the TRACK question
+    const test = asked.map((v) => v._arcFit
+      ? { type: 'arc', cx: v._arcFit.cx, cy: v._arcFit.cy, rW: v._arcFit.rW }
+      : { type: 'track', partSize: v._confirm?.partSize ?? sizeOf(v) });
+    const revIn = asked.map(() => []);
+    let k = 0;
+    for (const [ai, axis] of axes.entries()) {
+      const n = Math.max(2, axis.n | 0);
+      const tracks = asked.map(() => []);
+      enterAxis(clock);
+      for (let s = 0; s < n; s++) {
+        clock.setPose(axis.pose(s / (n - 1), clock));
+        for (const [i, v] of asked.entries()) {
+          const m = v.mesh;
+          if (test[i].type === 'arc') {
+            const pos = m.geometry.getAttribute('position');
+            _wv.fromBufferAttribute(pos, 0).applyMatrix4(m.matrixWorld);
+            tracks[i].push(Math.atan2(_wv.y - test[i].cy, _wv.x - test[i].cx));
+          } else tracks[i].push(cenOf(m));
+        }
+        if (++k % yieldEvery === 0) await new Promise((r) => setTimeout(r, 0));
+      }
+      for (const [i] of asked.entries()) {
+        const t = tracks[i];
+        let flips = false;
+        if (test[i].type === 'arc') flips = arcTrackReverses(t, test[i].rW);
+        else {
+          // the coarse track test's own deadband, on this axis's track alone
+          const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+          for (const c of t) for (let j = 0; j < 3; j++) { if (c[j] < lo[j]) lo[j] = c[j]; if (c[j] > hi[j]) hi[j] = c[j]; }
+          const ext = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+          if (ext > Math.max(1e-4, test[i].partSize * 1e-3)) {
+            const floor = ext * 1e-3;
+            let prev = null;
+            for (let j = 1; j < t.length && !flips; j++) {
+              const b = [t[j][0] - t[j-1][0], t[j][1] - t[j-1][1], t[j][2] - t[j-1][2]];
+              const lb = Math.hypot(b[0], b[1], b[2]);
+              if (lb < floor) continue;
+              if (prev) {
+                const la = Math.hypot(prev[0], prev[1], prev[2]);
+                if ((prev[0]*b[0] + prev[1]*b[1] + prev[2]*b[2]) / (la * lb) < -1e-6) flips = true;
               }
-              tracks.get(v).push(n ? [sx / n, sy / n, sz / n] : [0, 0, 0]);
+              prev = b;
             }
           }
-          if (++k % yieldEvery === 0) await new Promise((r) => setTimeout(r, 0));
         }
-        for (const v of list) {
-          const t = tracks.get(v);
-          let flips = false;
-          if (v._confirm.type === 'arc') {
-            // the coarse test's own law on the fine track (TODO 317): a fork
-            // parked on its banking between strokes does not launder the sign,
-            // and a recoil spread over many fine steps still counts
-            flips = arcTrackReverses(t, v._confirm.rW);
-          } else {
-            // the track test's own deadband, on this axis's fine track alone
-            const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-            for (const c of t) for (let j = 0; j < 3; j++) { if (c[j] < lo[j]) lo[j] = c[j]; if (c[j] > hi[j]) hi[j] = c[j]; }
-            const ext = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
-            if (ext > Math.max(1e-4, v._confirm.partSize * 1e-3)) {
-              const floor = ext * 1e-3;
-              let prev = null;
-              for (let i = 1; i < t.length && !flips; i++) {
-                const b = [t[i][0] - t[i-1][0], t[i][1] - t[i-1][1], t[i][2] - t[i-1][2]];
-                const lb = Math.hypot(b[0], b[1], b[2]);
-                if (lb < floor) continue;
-                if (prev) {
-                  const la = Math.hypot(prev[0], prev[1], prev[2]);
-                  if ((prev[0]*b[0] + prev[1]*b[1] + prev[2]*b[2]) / (la * lb) < -1e-6) flips = true;
-                }
-                prev = b;
-              }
-            }
-          }
-          if (flips) v._confirmedIn.add(ai);
-        }
-      }
-      for (const v of pending) {
-        if (!v._confirmedIn.size) {
-          v.reversed = false;
-          delete v.reversedVia;
-          if (v.from === 'oscillates') v.from = 'oscillates-unconfirmed';
-        }
-        delete v._confirmedIn;
+        if (flips) revIn[i].push(axis.name);
       }
     }
-    for (const vol of volumes) delete vol._confirm;
+    for (const [i, v] of asked.entries()) {
+      const was = !!v.reversed;
+      v.reversed = revIn[i].length > 0;
+      if (v.reversed) { v.reversedVia = test[i].type; v.reversedOn = revIn[i]; }
+      else { delete v.reversedVia; if (was && v.from === 'oscillates') v.from = 'oscillates-unconfirmed'; }
+    }
+    for (const vol of volumes) { delete vol._confirm; delete vol._arcFit; }
   }
 
   clock.resetInputs();
