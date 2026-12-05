@@ -9146,8 +9146,11 @@ export async function buildSweptRegistry(clock, {
       return [_wv.x, _wv.y, _wv.z];
     };
     const sizeOf = (v) => {
-      const g = v.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox();
-      const b = g.boundingBox; return Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
+      // measured here, never cached on the geometry: a box this pass left
+      // behind would be read later by a check in the same shard, stale on a
+      // morph (the §338 rule about the tree's box, for the same reason)
+      const b = new THREE.Box3().setFromBufferAttribute(v.mesh.geometry.getAttribute('position'));
+      return Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
     };
     const asked = volumes.filter((v) => v.mesh && (v.kind === 'revolve' || v.kind === 'path' || v.kind === 'static' || v.kind === 'approx'));
     // a part with a circle fit (a revolve, or one the coarse walk saw oscillate
