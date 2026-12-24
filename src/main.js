@@ -13,6 +13,7 @@ import { aesthetics, confirmAestheticsBoot, writeOverrides, clearOverrides, seri
 import { loadState, saveState, clearState, hasState } from './state.js';
 import { isSoftwareRenderer, savedView } from './boot-view.js';   // the view a boot opens in — one law, read here and by the loading screen (index.html)
 import * as BD from './balance-drive.js';
+import { createSpringBlend } from './draw-spring.js';   // §109 — the hairspring between its solved shapes
 import { createDrawBatches } from './draw-batches.js';   // §355 — parts of one material drawn in one call
 import { createDrawGate } from './draw-gate.js';   // §354 — the live loop draws only a changed picture
 import { FIXED_DT, frameSteps } from './frame-step.js';   // §109 — how a frame's watch time is cut into ticks
@@ -68111,6 +68112,7 @@ let CASED_DEPTH_MM = NaN;
   movement.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 }
 drawBatches = createDrawBatches(scene, camera, movement);   // §355 — it copies nothing until the live loop runs
+const springBlend = createSpringBlend(hairspring);   // §109
 refreshUnitOptions(); // …and rebuild the selector now that it is (the boot call above ran a Chain short)
 
 // One frame's worth of simulation, script/sync stepping, camera tween and
@@ -68245,7 +68247,7 @@ function advanceFrame(realDt, wallDt = realDt, budgetMs = Infinity) {
   updateSndFlash(realDt); // real wall-clock decay, like CAM_SNAP_TAU -- not scaled by timeScale
   selfie.update(performance.now(), camera, controls.target);   // §290: re-aims and re-bakes only while on, at its own wall-clock rate
   drawBatches.work();
-  drawGate.draw();   // skipped when the picture would be the one on the glass (draw-gate.js)
+  springBlend.within(drawGate.draw);   // skipped when the picture would be the one on the glass (draw-gate.js)
 }
 
 // §238 — THE BOOT SCREEN'S RETIRE, and it belongs to the first PAINTED FRAME
@@ -69240,7 +69242,7 @@ window.__clock = {
     scene.updateMatrixWorld(true);
   },
   render() { renderer.render(scene, camera); drawGate.invalidate(); },
-  drawGate, drawBatches,
+  drawGate, drawBatches, springBlend,
   // Guided demo/tour (BUILT §5/§17) hooks — for unattended verification.
   startDemo() { scriptStart(DEMO_STEPS, document.getElementById('btn-demo')); },
   startCouplingDemo() { scriptStart(ALARM_COUPLING_STEPS, document.getElementById('btn-coupling')); }, // §34 first slice

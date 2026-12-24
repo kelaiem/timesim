@@ -52,6 +52,7 @@ async function drive({ half, only, LEVELS }) {
   window.requestAnimationFrame = () => 0;                      // the live loop stops at its next call
   await new Promise((r) => setTimeout(r, 300));
   C.setQualityMode('High');
+  C.springBlend.state.on = false;                              // render() wears the solved shapes; the mix has its own probe
   document.getElementById('btn-pause').click();
   let calls = 0;
   const P = WebGL2RenderingContext.prototype;

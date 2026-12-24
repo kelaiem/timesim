@@ -4184,9 +4184,17 @@ export function* makeHairspringSteps(plan) {
   const tube = new THREE.Mesh(frames[REST_FRAME], MATS.blueSteel);
   tube.scale.z = standZ; // stand the ribbon on edge
   g.add(tube);
-  let curFrame = REST_FRAME;
+  let curFrame = REST_FRAME, curWind = 0;
+  // §109 — the solved shapes either side of the wind last set and how far it stands between them, for the live view's
+  // mix (draw-spring.js). `position` is in frames.
+  g.userData.windAt = () => {
+    const position = ((curWind + windMaxRad) / (2 * windMaxRad)) * (windFrames - 1);
+    const k = Math.min(Math.floor(position), windFrames - 2);
+    return { tube, position, w: position - k, a: frames[k], b: frames[k + 1], polyA: framePolys[k], polyB: framePolys[k + 1] };
+  };
   g.userData.setWind = (theta) => {
     const t = Math.max(-windMaxRad, Math.min(windMaxRad, theta));
+    curWind = t;
     const k = Math.round(((t + windMaxRad) / (2 * windMaxRad)) * (windFrames - 1));
     if (k === curFrame) return;
     curFrame = k;

@@ -55,7 +55,7 @@ build asserts  — console.warn with achieved vs required; boot is SILENT when h
   ▼
 window.__clock = { … }   ← the boot-complete handshake every tool waits on
   ▼
-render loop: frame() → frameSteps (frame-step.js) → tick(dt) × budget → drawGate.draw() (draw-batches.js)
+render loop: frame() → frameSteps (frame-step.js) → tick(dt) × budget → drawGate.draw() (draw-spring.js, draw-batches.js)
 ```
 
 Two things about that diagram are load-bearing. The pre-module script exists
