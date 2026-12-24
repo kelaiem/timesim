@@ -61,7 +61,11 @@ const defaultState = {
   crownOut: false,
   fastForward: false,
   position: 'CU',     // §246 — the watch's position in gravity; balance-drive.js DEFAULT_POSITION (a pocket watch hangs pendant up)
-  timeScale: 1, // real time — matches main.js's own default
+  // The speed slider's scale; 1 is real time. It was saved as `timeScale` through a
+  // formula that was not the slider's (0.001…1 for its 0.02…1) and never read back,
+  // so a value under that name is not a speed anyone chose: the new name leaves old
+  // saves at 1 instead of misreading them.
+  playbackScale: 1,
   showLabels: false,
   plateXray: true,    // three-quarter plate and dial see-through (UI toggle); on by default since §295, the owner's ask
   soundOn: false,     // sound toggle — captureState() emits it, so it must round-trip; main.js does NOT restore it (sound is always off at load: boot has no gesture, index.html's button is the opt-in)
@@ -106,7 +110,7 @@ function sanitize(state) {
     crownOut: state.crownOut,
     fastForward: state.fastForward,
     position: state.position,   // §246 — emitted by captureState, so it must round-trip
-    timeScale: state.timeScale,
+    playbackScale: state.playbackScale,
     showLabels: state.showLabels,
     plateXray: state.plateXray,
     soundOn: state.soundOn,

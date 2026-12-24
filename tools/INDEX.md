@@ -4,7 +4,7 @@
 
 # The instruments
 
-464 scripts. **333 are ACCEPTANCE tests** — they decide and exit non-zero.
+465 scripts. **334 are ACCEPTANCE tests** — they decide and exit non-zero.
 **131 are REPORTS** — they print and leave the judgement to you. Choosing the wrong kind is how
 a measurement gets mistaken for a verdict.
 
@@ -86,6 +86,7 @@ when a question was asked; the summaries are what it answered.
 | `probe-107-anchor.mjs` | §107 | report | §107 — the anchor fork, close up, and MEASURED against the saw it works on. The question this answers: now that the arms reach into their blades, does any part of the anchor foul the saw's teeth, or is the only metal-to-metal the pallet face the mechanism is built on? |
 | `probe-107-assembly.mjs` | §107 | report | §107 — run the assembly check and print its rows, so the declared-split population is seeded from measurement rather than from guesswork. |
 | `probe-107-shot.mjs` | §107 | report | §107 — the governor corner in both views: the repaired anchor as solid metal, and the line tier's new words for it. |
+| `probe-109-slow-motion.mjs` | §109 | acceptance | §109 — does every drawn frame advance the movement, at every speed the slider has? Drives the page's own advanceFrame and frame() natively and reads the balance and the alarm governor's anchor off the posed metal. |
 | `probe-110-order.mjs` | §110 | report | TODO 110 step 1 — WHICH CHECKS CAN OBSERVE WHAT RAN BEFORE THEM? |
 | `probe-111.mjs` | §111 | report | §111 — the governor anchor's derived section, its bored bearing, and the engagement debt, read off a real boot rather than off the model that predicted them. |
 | `probe-111b.mjs` | §111 | report | §111 — the focused instruments, run one at a time on the edited tree: the new penetration row's measured depth, and the checks the anchor's new radii could move. Not a substitute for the battery; a fast loop while iterating (CLAUDE.md's "Inspecting" section). |

@@ -13,6 +13,7 @@ import { aesthetics, confirmAestheticsBoot, writeOverrides, clearOverrides, seri
 import { loadState, saveState, clearState, hasState } from './state.js';
 import { isSoftwareRenderer, savedView } from './boot-view.js';   // the view a boot opens in — one law, read here and by the loading screen (index.html)
 import * as BD from './balance-drive.js';
+import { FIXED_DT, frameSteps } from './frame-step.js';   // §109 — how a frame's watch time is cut into ticks
 import { foldUnderPlate, underPlateMetal, underPlateCurvedSpring, underPlateBanking, UNDER_PLATE, ROCKING_BAR_INPUTS } from './keyless-rocking-bar.js';   // §334 landing 5a: the winding coupling's rocking bar, under the plate   // §246 tier two — the driven balance (pure; the live loop steps it)
 // §73 tier one — the chrome's strings. UI_LANG resolves once at import
 // (?lang → localStorage → navigator.language → en); t() falls back to its
@@ -49855,6 +49856,8 @@ let restoredQualityMode = 'Auto'; // §14 quality select, applied once the tier 
 // took a build down earlier in this project's history, silently, before
 // __clock existed. Declared where it is first needed.
 let mmPerPxCal = null;
+const SCALE_MIN = 0.02, SCALE_MAX = 1;   // the speed slider's range; read by the restore below
+let restoredTimeScale = 1;
 {
   await breathe(289);
   const savedState = await loadState();
@@ -49900,6 +49903,9 @@ let mmPerPxCal = null;
   jumpCorr = savedState.jumpCorr ?? 0; // ?? — states saved before §9 have no such field
   crownOut = savedState.crownOut;
   fastForward = savedState.fastForward;
+  // The boot's sync, when it runs, still sets 1× (§55: a synced clock at 0.15× is
+  // wrong again within seconds), and ?scale= outranks this.
+  if (savedState.playbackScale >= SCALE_MIN && savedState.playbackScale <= SCALE_MAX) restoredTimeScale = savedState.playbackScale;
   if (BD.POSITIONS.includes(savedState.position)) balancePosition = savedState.position; // §246 — absent or unknown keeps the default
   restoredCamera = savedState.camera;
   // The three view toggles are boot-view.js's savedView — the law the loading
@@ -52775,8 +52781,7 @@ const LABEL_ANCHOR = new Map();
 }
 
 // --- time-scale (log slider, 0.02..1, default 1 = real time) --------------
-const SCALE_MIN = 0.02, SCALE_MAX = 1;
-let timeScale = 1;
+let timeScale = restoredTimeScale;
 const scaleSlider = document.getElementById('scale-slider');
 const scaleValueEl = document.getElementById('scale-value');
 function scaleToSlider(s) {
@@ -62139,7 +62144,7 @@ function captureState() {
     crownOut,
     fastForward,
     position: balancePosition,   // §246 — the watch's position in gravity (canonical key)
-    timeScale: Math.pow(10, (Number(document.getElementById('scale-slider').value) / 1000) * 3 - 3),
+    playbackScale: timeScale,    // the slider's own value (state.js says why the field is not called timeScale)
     showLabels: labelsOn,
     plateXray: xrayOn,
     // §69: default-ON — restore treats absent as true. §93: while reconfigure
@@ -64155,13 +64160,13 @@ applyDeepLink();
 }
 
 // ---------------------------------------------------------------------------
-// Animation loop — fixed-timestep accumulation for the sim; render on rAF.
+// Animation loop — each frame advances the sim to its own instant (§109,
+// frame-step.js), then renders.
 // ---------------------------------------------------------------------------
-const FIXED_DT = 1 / 240;
 // Tick budget (BUILT §14). The fixed-step loop used to hand a SLOW machine
 // MORE work per frame — 12 full ticks at the 0.05 s realDt clamp, ~250 during
 // a sync catch-up — exactly backwards. A frame now gets at most `tickBudget`
-// fixed steps; any remainder is consumed in coarse strides (see advanceFrame).
+// ticks, longer ones when it has more time to cover (frameSteps).
 const TICK_DT_CLAMP = 0.25; // tick()'s own rawDt clamp (non-FF): the largest dt its integrations
                             // accept without discarding time — a coarse stride must never exceed it,
                             // or τ would silently lose the clamped-away remainder
@@ -64172,11 +64177,17 @@ const TICK_BUDGET_FULL = Math.ceil(REAL_DT_CLAMP / FIXED_DT); // = 12: the realD
                                                               // steps — the most a 1× frame can ever
                                                               // demand, so the full budget changes
                                                               // nothing outside catch-up
-let tickBudget = TICK_BUDGET_FULL; // per-frame fixed-step allowance; the §14 quality tier sets it
+let tickBudget = TICK_BUDGET_FULL; // per-frame tick allowance; the §14 quality tier sets it
 let simTime = 0;
-let accumulator = 0;
 let lastNow = performance.now();
-let lastAutoSaveTime = 0;
+// Auto-save: every AUTOSAVE_MS of WALL time in which the movement advanced. It
+// was every 5 s of SIM time, which is a different rule at every speed: at
+// fast-forward (90 sim-seconds a frame) it wrote the whole state on every frame,
+// and at 0.02× once in four minutes. A movement that has not advanced (paused, or
+// held by a sweep, whose poses are not the viewer's) still writes nothing.
+const AUTOSAVE_MS = 5000;
+let lastAutoSaveNow = lastNow;
+let lastAutoSaveSim = 0;
 
 // --- Frame-time readout (BUILT §14) ----------------------------------------
 // The gate for every performance change — the TODO.md item 4 lesson (a
@@ -64202,8 +64213,8 @@ const QUALITY_TIERS = {
   //                the fragments of 2× on a retina laptop; 1 = a quarter.
   //                shadow px: Balanced halves each map edge (¼ the texels);
   //                Low stops casting entirely (0 = castShadow off).
-  //                tickBudget: fractions of the full clamp's 12 — Low turns a
-  //                20 fps frame's 12 ticks into 3 fixed + 1 coarse stride.
+  //                tickBudget: fractions of the full clamp's 12 — Low covers a
+  //                20 fps frame in 3 ticks of 1/60 s instead of 12.
   High:     { pixelRatioCap: 2,   keyShadowPx: 2048, rimShadowPx: 1024, tickBudget: TICK_BUDGET_FULL },
   Balanced: { pixelRatioCap: 1.5, keyShadowPx: 1024, rimShadowPx: 512,  tickBudget: TICK_BUDGET_FULL / 2 },
   Low:      { pixelRatioCap: 1,   keyShadowPx: 0,    rimShadowPx: 0,    tickBudget: TICK_BUDGET_FULL / 4 },
@@ -68134,7 +68145,6 @@ function advanceFrame(realDt, wallDt = realDt, budgetMs = Infinity) {
         const per = (performance.now() - t0) / ticksThisFrame;
         ffTickMsEma = ffTickMsEma === 0 ? per : ffTickMsEma + (per - ffTickMsEma) * FRAME_EMA_ALPHA;
       }
-      accumulator = 0;
       if (reserveShown <= 0.0005) fastForward = false; // ran flat — drop back to real time
     } else {
       scriptUpdate(realDt); // scripted user (BUILT §5/§17): drives crown/scale before this frame's ticks
@@ -68143,21 +68153,15 @@ function advanceFrame(realDt, wallDt = realDt, budgetMs = Infinity) {
       // The catch-up is a rate the slider does not know about, so it stands
       // in for timeScale rather than being written into it — the slider's
       // own position (and the user's chosen scale) survives the sync.
-      accumulator += realDt * (syncPhase === 'catchup' ? catchUpRate : timeScale);
-      // Tick budget (§14): up to tickBudget fixed steps, then the remainder in
-      // coarse strides — whole multiples of FIXED_DT (the sub-step accumulator
-      // phase stays identical to the unbudgeted path, so behaviour at speed is
-      // bit-for-bit unchanged), capped at TICK_DT_CLAMP so tick() never clamps
-      // a stride away and silently loses τ. The 252-ticks-per-frame catch-up
-      // case collapses to tickBudget + ⌈remainder / TICK_DT_CLAMP⌉ calls; a
-      // coarse stride is exactly what fast-forward already feeds tick(), so
-      // the mechanism's closed forms are on well-trodden ground.
-      while (accumulator >= FIXED_DT) {
-        const stride = ticksThisFrame < tickBudget
-          ? FIXED_DT
-          : Math.min(Math.floor(accumulator / FIXED_DT) * FIXED_DT, TICK_DT_CLAMP);
-        simTime += stride;
-        accumulator -= stride;
+      const advance = realDt * (syncPhase === 'catchup' ? catchUpRate : timeScale);
+      // §109 — the frame's ticks sum to exactly `advance`, so what is drawn is
+      // the movement at this frame's instant at every speed. Tick budget (§14):
+      // at most tickBudget of them, equal; the 252-step catch-up frame is
+      // tickBudget longer ones, never longer than TICK_DT_CLAMP, so tick()
+      // never clamps one away and silently loses τ.
+      const { n, h } = frameSteps(advance, tickBudget, TICK_DT_CLAMP);
+      for (let i = 0; i < n; i++) {
+        simTime += h;
         tick(simTime);
         ticksThisFrame++;
       }
@@ -68290,9 +68294,9 @@ function frame(now) {
     document.getElementById('readout-tier').textContent = t(qualityTier);
   }
 
-  // Auto-save state every 5 seconds
-  if (simTime - lastAutoSaveTime > 5) {
-    lastAutoSaveTime = simTime;
+  if (now - lastAutoSaveNow > AUTOSAVE_MS && simTime !== lastAutoSaveSim) {
+    lastAutoSaveNow = now;
+    lastAutoSaveSim = simTime;
     saveState(captureState());
   }
 
@@ -69247,6 +69251,7 @@ window.__clock = {
   // Deterministic per-frame advance for verification (rAF is paused when the
   // automation pane is backgrounded, so the guided demo/tour can't be watched
   // through the real loop). Runs script + sync + sim + camera + render.
+  setTimeScale(s) { setTimeScale(s); },   // §109: the speed slider, for an instrument
   advanceFrame(realDt, wallDt) { advanceFrame(realDt, wallDt); return simTime; },
   // Frame-time readout (§14) — the panel's own numbers, exposed so a perf
   // claim can be checked from automation instead of by eye.
