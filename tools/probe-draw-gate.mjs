@@ -53,6 +53,10 @@ async function drive({ still, run, only, half }) {
   const C = window.__clock, G = C.drawGate, st = G.stats;
   window.requestAnimationFrame = () => 0;                      // the live loop stops at its next call
   await new Promise((r) => setTimeout(r, 300));
+  // Auto quality walks down to Low on a slow host, sooner or later by how slow it is. Low casts no shadows, so nothing is
+  // owed there and a paused movement's next frame is rightly skipped, which left no picture to copy (it killed a CI run).
+  // Pinning the tier also makes the next frame a full draw, with the batches off.
+  C.setQualityMode('High');
   C.drawBatches.state.on = false;                              // the gate alone: batching has its own tolerance and its own probe
   const gl = document.querySelector('#app canvas') ?? document.querySelector('canvas');
   const grab = () => { const c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(gl, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
