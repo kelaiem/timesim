@@ -632,6 +632,7 @@ export function applyDecorationFromAesthetics() {
     rs.uniforms.ribDir.value.set(Math.cos(a), Math.sin(a));
     rs.uniforms.ribWidth.value = rib.widthUnits ?? 4.5;
     rs.uniforms.ribTilt.value = rib.tilt ?? 0.35;
+    ribbedNickel.userData.uniformRev = (ribbedNickel.userData.uniformRev ?? 0) + 1;   // draw-gate.js cannot see a uniform
   }
   const prl = (aesthetics.decoration && aesthetics.decoration.perlage) || {};
   const ps = perledNickel.userData.shader;
@@ -648,6 +649,7 @@ export function applyDecorationFromAesthetics() {
     if (ps.uniforms.prlRadius) ps.uniforms.prlRadius.value = prl.pearlRadiusUnits ?? (prl.pitchUnits ?? 4.2) * 0.8;
     if (ps.uniforms.prlOrder) ps.uniforms.prlOrder.value = prl.shingleFlip ? -1.0 : 1.0;
     if (ps.uniforms.prlJitter) ps.uniforms.prlJitter.value = prl.jitterFrac ?? 0.25;
+    perledNickel.userData.uniformRev = (perledNickel.userData.uniformRev ?? 0) + 1;
   }
 }
 

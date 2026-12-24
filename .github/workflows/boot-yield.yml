@@ -50,6 +50,7 @@ on:
       - 'tools/probe-239-boot-yield.mjs'
       - 'tools/boot-progress.mjs'
       - 'tools/probe-267-boot-progress.mjs'
+      - 'tools/probe-draw-gate.mjs'
       - 'tools/package-lock.json'
       - '.github/workflows/boot-yield.yml'
       # the one Chromium install every browser job here calls
@@ -99,6 +100,11 @@ jobs:
       - name: Probe the boot bar against the clock, with both controls
         if: success() || failure()
         run: node tools/probe-267-boot-progress.mjs --boots 2 --json boot-progress.json
+
+      # §354 — here because it is the browser job every change under src/ runs: a skipped draw must be the picture already on the glass
+      - name: The live loop's skipped draws, pixel for pixel, with a blind gate as the control
+        if: success() || failure()
+        run: node tools/probe-draw-gate.mjs --json draw-gate.json
 
       - name: Keep the numbers
         if: always()
