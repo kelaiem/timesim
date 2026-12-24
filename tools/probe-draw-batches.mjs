@@ -87,7 +87,8 @@ async function drive({ half, only, LEVELS }) {
   const look = (name, fn) => {
     at++; if (only ? !only.includes(name) : at % 2 !== half) return;
     back(); C.setExplode(0); setXray(false); unit('Balance').visible = true; mesh.material = own; own.color.copy(colour); C.setPose({ tau });
-    ease(); fn(); ease();   // closed before a case aims the camera at a part out.cases.push({ name, ...both() });
+    ease();   // closed before a case aims the camera at a part
+    fn(); ease(); out.cases.push({ name, ...both() });
   };
   const close = () => near('Balance', 6, -14, 45);
   look('the opening view', () => {});
