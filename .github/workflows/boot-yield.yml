@@ -51,6 +51,7 @@ on:
       - 'tools/boot-progress.mjs'
       - 'tools/probe-267-boot-progress.mjs'
       - 'tools/probe-draw-gate.mjs'
+      - 'tools/probe-draw-batches.mjs'
       - 'tools/package-lock.json'
       - '.github/workflows/boot-yield.yml'
       # the one Chromium install every browser job here calls
@@ -105,6 +106,11 @@ jobs:
       - name: The live loop's skipped draws, pixel for pixel, with a blind gate as the control
         if: success() || failure()
         run: node tools/probe-draw-gate.mjs --json draw-gate.json
+
+      # §355 — the same reason: parts drawn together must be the parts drawn one by one, and the control is the bug the prototype had
+      - name: Parts drawn together against parts drawn alone
+        if: success() || failure()
+        run: node tools/probe-draw-batches.mjs --json draw-batches.json
 
       - name: Keep the numbers
         if: always()

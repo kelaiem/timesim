@@ -104,6 +104,15 @@ const BRUSH_MATERIALS = [steel, caseMetal];
 // key, so the zone code must be identical in each.
 export const CASE_POLISH_ATTR = 'casePolish';
 
+// A part's place in the world, for the decorations that are laid in world space. Drawn alone that is `modelMatrix`;
+// drawn with its batch (draw-batches.js) `modelMatrix` is the batch's and the part's own place is the batching matrix.
+const WORLD_OF_PART = `
+#ifdef USE_BATCHING
+  mat4 partMatrix = modelMatrix * batchingMatrix;
+#else
+  mat4 partMatrix = modelMatrix;
+#endif`;
+
 // §291 — THE MIDCASE'S VERTICAL BRUSHING. Which way a brushed surface reads is
 // set by its LINES, not its lobe. three's anisotropic GGX is rougher along the
 // tangent T (alphaT = mix(r², 1, a²) against alphaB = r²), so the highlight
@@ -139,7 +148,7 @@ function installBrush(mat) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vBrushNormal;\nattribute vec2 ${CASE_POLISH_ATTR};\nvarying vec2 vCasePolish;\nvarying vec2 vCaseXY;`)
       .replace('#include <begin_vertex>',
-        `#include <begin_vertex>\nvBrushNormal = normalize(mat3(modelMatrix) * objectNormal);\nvCasePolish = ${CASE_POLISH_ATTR};\nvCaseXY = transformed.xy;`);
+        `#include <begin_vertex>${WORLD_OF_PART}\nvBrushNormal = normalize(mat3(partMatrix) * objectNormal);\nvCasePolish = ${CASE_POLISH_ATTR};\nvCaseXY = transformed.xy;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vBrushNormal;
@@ -529,7 +538,7 @@ const ribbedNickel = phys({
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRibWorld;\nvarying vec3 vRibNormal;')
       .replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nvRibWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvRibNormal = normalize(mat3(modelMatrix) * objectNormal);');
+        `#include <begin_vertex>${WORLD_OF_PART}\nvRibWorld = (partMatrix * vec4(transformed, 1.0)).xyz;\nvRibNormal = normalize(mat3(partMatrix) * objectNormal);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',
         '#include <common>\nvarying vec3 vRibWorld;\nvarying vec3 vRibNormal;\nuniform vec2 ribDir;\nuniform float ribWidth;\nuniform float ribTilt;')
@@ -575,7 +584,7 @@ const perledNickel = phys({
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPrlWorld;\nvarying vec3 vPrlNormal;')
       .replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nvPrlWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPrlNormal = normalize(mat3(modelMatrix) * objectNormal);');
+        `#include <begin_vertex>${WORLD_OF_PART}\nvPrlWorld = (partMatrix * vec4(transformed, 1.0)).xyz;\nvPrlNormal = normalize(mat3(partMatrix) * objectNormal);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',
         '#include <common>\nvarying vec3 vPrlWorld;\nvarying vec3 vPrlNormal;\nuniform float prlPitch;\nuniform float prlRingFreq;\nuniform float prlTilt;\nuniform float prlRadius;\nuniform float prlOrder;\nuniform float prlJitter;')
