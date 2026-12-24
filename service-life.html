@@ -26,6 +26,10 @@
 <link rel="alternate icon" href="./favicon.png" />
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
 <style>
+  /* No double-tap zoom: two quick taps on a control are two presses, and iOS
+     Safari reads them as a zoom. Scrolling and pinch zoom stay. html covers the
+     gaps between controls; stricter rules (a canvas's none) still win. */
+  html, button, a, input, select, summary, label, [role="button"] { touch-action: manipulation; }
 /* The house style: the gong bench's — dark palette, a fixed top bar with chip links, small uppercase heads,
    hairline panels. Dark only, like the pages it sits beside. The drawings read their colours from these tokens. */
 :root {

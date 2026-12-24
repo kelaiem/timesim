@@ -16,6 +16,10 @@
      for what is merely described. English-first; localization is a later
      tier (§73's pattern). -->
 <style>
+  /* No double-tap zoom: two quick taps on a control are two presses, and iOS
+     Safari reads them as a zoom. Scrolling and pinch zoom stay. html covers the
+     gaps between controls; stricter rules (a canvas's none) still win. */
+  html, button, a, input, select, summary, label, [role="button"] { touch-action: manipulation; }
   /* §211 — Korean wraps at SPACES, not between syllables. Hangul has CJK glyph
      metrics and Latin word structure, and word-break: normal treats it as
      CJK, so a four-syllable word lands two syllables on each of two lines.
