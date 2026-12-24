@@ -13,6 +13,7 @@ import { aesthetics, confirmAestheticsBoot, writeOverrides, clearOverrides, seri
 import { loadState, saveState, clearState, hasState } from './state.js';
 import { isSoftwareRenderer, savedView } from './boot-view.js';   // the view a boot opens in — one law, read here and by the loading screen (index.html)
 import * as BD from './balance-drive.js';
+import { createDrawGate } from './draw-gate.js';   // §354 — the live loop draws only a changed picture
 import { FIXED_DT, frameSteps } from './frame-step.js';   // §109 — how a frame's watch time is cut into ticks
 import { foldUnderPlate, underPlateMetal, underPlateCurvedSpring, underPlateBanking, UNDER_PLATE, ROCKING_BAR_INPUTS } from './keyless-rocking-bar.js';   // §334 landing 5a: the winding coupling's rocking bar, under the plate   // §246 tier two — the driven balance (pure; the live loop steps it)
 // §73 tier one — the chrome's strings. UI_LANG resolves once at import
@@ -444,6 +445,8 @@ scene.background = new THREE.Color(sceneAesthetic.backgroundColor);
 scene.fog = new THREE.Fog(sceneAesthetic.fogColor, 180, 420); // seed band; updateDepthLimits() re-derives it from the live camera every frame (§60 remainder)
 
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 2000);
+const drawGate = createDrawGate(renderer, scene, camera);   // §354
+renderer.domElement.addEventListener('webglcontextrestored', () => drawGate.invalidate());   // the glass and both shadow maps went with the context
 camera.position.set(60, 55, 90);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -672,6 +675,7 @@ function fitRenderer() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
+  drawGate.invalidate();   // setSize clears the buffer, at the same size too
 }
 fitRenderer();
 window.addEventListener('resize', fitRenderer);
@@ -64234,6 +64238,7 @@ function applyQualityTier(name) {
     if (light.shadow.map) { light.shadow.map.dispose(); light.shadow.map = null; }
   }
   tickBudget = t.tickBudget;
+  drawGate.invalidate();   // the buffer was re-sized and the shadow maps dropped
 }
 // Auto-select walks DOWN only. The readout's EMA is the rAF interval, which
 // is vsync-floored: a machine with 10× headroom and one barely keeping up
@@ -68236,7 +68241,7 @@ function advanceFrame(realDt, wallDt = realDt, budgetMs = Infinity) {
   updateMeasureLeaders();  // §49 tie-in: a selected part's extent moves with the mechanism
   updateSndFlash(realDt); // real wall-clock decay, like CAM_SNAP_TAU -- not scaled by timeScale
   selfie.update(performance.now(), camera, controls.target);   // §290: re-aims and re-bakes only while on, at its own wall-clock rate
-  renderer.render(scene, camera);
+  drawGate.draw();   // skipped when the picture would be the one on the glass (draw-gate.js)
 }
 
 // §238 — THE BOOT SCREEN'S RETIRE, and it belongs to the first PAINTED FRAME
@@ -68579,6 +68584,7 @@ window.__clock = {
     controls.update();
     updateLabels();
     renderer.render(scene, camera);
+    drawGate.invalidate();   // the glass no longer holds the gate's own last picture
     return simTime;
   },
   // §334 landing 5b — run the watch down by `seconds` of movement time through the run-down's own law
@@ -69229,7 +69235,8 @@ window.__clock = {
     updateChainIfMoved();
     scene.updateMatrixWorld(true);
   },
-  render() { renderer.render(scene, camera); },
+  render() { renderer.render(scene, camera); drawGate.invalidate(); },
+  drawGate,
   // Guided demo/tour (BUILT §5/§17) hooks — for unattended verification.
   startDemo() { scriptStart(DEMO_STEPS, document.getElementById('btn-demo')); },
   startCouplingDemo() { scriptStart(ALARM_COUPLING_STEPS, document.getElementById('btn-coupling')); }, // §34 first slice
