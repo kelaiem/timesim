@@ -55,7 +55,7 @@ build asserts  — console.warn with achieved vs required; boot is SILENT when h
   ▼
 window.__clock = { … }   ← the boot-complete handshake every tool waits on
   ▼
-render loop: frame() → fixed-timestep accumulator → tick(dt) × budget → render()
+render loop: frame() → frameSteps (frame-step.js) → tick(dt) × budget → render()
 ```
 
 Two things about that diagram are load-bearing. The pre-module script exists
@@ -158,9 +158,10 @@ display posing. Train angles are closed-form functions of the escape-wheel
 angle, so no wheel can drift.
 
 `frame()` owns wall clock: `REAL_DT_CLAMP` caps a stalled tab to one slow
-frame, a fixed `1/240` accumulator feeds `tick`, and a per-frame `tickBudget`
-means a slow machine gets *fewer* ticks with the remainder consumed in coarse
-strides — never more work.
+frame, and `frameSteps` (`src/frame-step.js`, §109) cuts the frame's watch time
+into equal ticks that sum to it exactly, none left over: about `1/240` s each
+at real time, one shorter tick in slow motion. A per-frame `tickBudget` means a
+slow machine gets *fewer*, longer ticks — never more work.
 
 The distinction the project's vocabulary rests on: the **model** is the
 description (parametric geometry, derived constants, declared structure), and
