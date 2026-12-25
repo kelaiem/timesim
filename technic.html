@@ -143,6 +143,10 @@
   refused and by which judge.
 -->
 <style>
+  /* No double-tap zoom: two quick taps on a control are two presses, and iOS
+     Safari reads them as a zoom. Scrolling and pinch zoom stay. html covers the
+     gaps between controls; stricter rules (a canvas's none) still win. */
+  html, button, a, input, select, summary, label, [role="button"] { touch-action: manipulation; }
 :root { --bg:#14161a; --panel:#1d2026; --ink:#d9dde3; --dim:#8a919c; --ok:#7fc98b; --bad:#e2777a; --line:#2b3038; }
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.45 system-ui,sans-serif}
 #panel{position:fixed;top:12px;inset-inline-start:12px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;

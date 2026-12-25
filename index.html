@@ -9,6 +9,10 @@
 <link rel="alternate icon" href="./favicon.png" />
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
 <style>
+  /* No double-tap zoom: two quick taps on a control are two presses, and iOS
+     Safari reads them as a zoom. Scrolling and pinch zoom stay. html covers the
+     gaps between controls; stricter rules (a canvas's none) still win. */
+  html, button, a, input, select, summary, label, [role="button"] { touch-action: manipulation; }
   /* THE SAFE AREA. `viewport-fit=cover` above lets the page reach the whole
      screen; without it a phone with a cutout lays the page out INSIDE the safe
      area, and the canvas stops short of the cutout's side with a dead strip
