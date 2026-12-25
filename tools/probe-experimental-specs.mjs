@@ -15,8 +15,8 @@
 //
 // CONTROLS, which must FAIL the same tests, or the probe is measuring nothing:
 //   C1 the double barrel with its requirements stripped (?barrels=2 alone) must be refused, and read back as off;
-//   C2 the double barrel at the default beat (its needs less the 36,000) must boot with warnings: the reason the option
-//      sets the beat at all.
+//   C2 the double barrel at 21,600 (its needs, that beat instead of 36,000) must be refused and read back as off: no
+//      balance is solved for its doubled drive there (§351).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -59,7 +59,7 @@ const baseOf = (j) => { const p = new URLSearchParams(j.query); p.delete(j.row.p
 const dbl = EXPERIMENTAL_SPECS.find((r) => r.id === 'double-barrel');
 const controls = [
   { name: 'C1', row: dbl, query: 'barrels=2' },
-  { name: 'C2', row: dbl, query: new URLSearchParams(Object.entries(dbl.requires[2]).filter(([k, v]) => v !== null && k !== 'vph').concat([['barrels', '2']])).toString() },
+  { name: 'C2', row: dbl, query: new URLSearchParams(Object.entries(dbl.requires[2]).filter(([k, v]) => v !== null && k !== 'vph').concat([['barrels', '2'], ['vph', '21600']])).toString() },
 ];
 
 // three boots at a time: each is one main thread, and the container's cores are few
@@ -92,6 +92,6 @@ for (const r0 of EXPERIMENTAL_SPECS) {
 }
 const c1 = results.get(controls[0].query), c2 = results.get(controls[1].query);
 row(!c1.error && c1.refusals.length > 0 && c1.current['double-barrel'] === '', `C1 control: '${controls[0].query}' is refused and reads back off (${c1.refusals?.length} refusal)`);
-row(!c2.error && c2.warns.length > 0, `C2 control: '${controls[1].query}' (the default beat) boots with warnings (${c2.warns?.length})`);
+row(!c2.error && c2.refusals.length > 0 && c2.current['double-barrel'] === '', `C2 control: '${controls[1].query}' (a beat with no balance solved for it) is refused and reads back off (${c2.refusals?.length} refusal)`);
 console.log(fail ? `\n${fail} FAILED` : `\nall ${jobs.length * 3 + EXPERIMENTAL_SPECS.length + 2} rows pass`);
 process.exit(fail ? 1 : 0);

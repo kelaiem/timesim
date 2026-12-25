@@ -79,7 +79,7 @@ for (const [k, r] of rows) {
 const GOOD = ['vph=18000', 'vph=21600', 'reserveh=36', 'reserveh=24', 'crownaz=390', 'crownaz=-30', 'barrelstep=-180', 'escstep=-70', 'balstep=60',
   'alarmaz=175', 'alarmmod=200', 'alarmbarrelaz=10', 'alarmgovaz=5', 'alarmanchoraz=7', 'stemaz=200', 'd4=20', 'rsvr=20', 'rsvaz=36',
   'arrangement=designed', 'rsvidl=0', 'rsvidl=4', 'rsvsweep=90', 'arrest=stop-iron', 'arrest=trailing', 'arrest=geared', 'arrest=stopwork',
-  'barrels=1', 'barrels=2&alarm=0&vph=36000', 'pulley=1', 'pulley=0', 'drumaz=140', 'strap=18', 'strap=19', 'strap=22', 'alarm=0', 'alarm=1',
+  'barrels=1', 'barrels=2&alarm=0&vph=36000', 'barrels=2&alarm=0', 'barrels=2&alarm=0&vph=18000', 'pulley=1', 'pulley=0', 'drumaz=140', 'strap=18', 'strap=19', 'strap=22', 'alarm=0', 'alarm=1',
   'alarmr=14', 'subdialr=8', 'dialr=46', 'studr=7', 'case=rect', 'case=round', 'case=fitted&formrect=-49,49,-43,43,0.8,0.02', 'case=rect&formrect=-47,47,-43,43',
   'frame=pillars', 'frame=lands', 'hands=slide&case=fitted', 'gong=bar', 'gong=spiral', 'route=1,2,3;4,5,6&routebush=0,0.5'];
 for (const q of GOOD) {
@@ -99,6 +99,14 @@ const Lc = await resolveQuery('case=zz');
 ok('CONTROL a nonsense case reaches SPEC_REFUSALS, so the pass runs', Lc.SPEC_REFUSALS.length === 1 && Lc.SPEC_REFUSALS[0].keys[0] === 'case' && Lc.SPEC_REFUSALS[0].by === 'unused' && Lc.SPEC.caseShape === null);
 const Lr = await resolveQuery('arrangement=designed&vph=28800');
 ok('CONTROL a stated refusal is told apart from an unused key', Lr.SPEC_REFUSALS.length === 1 && Lr.SPEC_REFUSALS[0].by === 'rule');
+
+// §351 — the double barrel's beats: it builds only where a balance is solved for its doubled drive, and the refusal is the
+// barrel's alone (the beat stays where one drum drives it)
+for (const [q, vph, keys] of [['barrels=2&alarm=0&vph=21600', 21600, 'barrels'], ['barrels=2&alarm=0&vph=28800', 14400, 'barrels,vph']]) {
+  const L = await resolveQuery(q);
+  ok(`S5 ?${q} refuses ${keys} by a stated rule and builds one barrel at ${vph}`, L.SPEC.barrels === null && L.SPEC.vph === vph
+    && L.SPEC_REFUSALS.every((x) => x.by === 'rule') && L.SPEC_REFUSALS.flatMap((x) => x.keys).join() === keys, L.SPEC_REFUSALS.map((x) => x.text).join(' | '));
+}
 
 console.log(fail ? `\n${fail} FAILED` : '\nall pass');
 process.exit(fail ? 1 : 0);

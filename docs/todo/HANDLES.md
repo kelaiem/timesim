@@ -42,6 +42,7 @@ heading, and [the index](../../TODO.md) is where it is shown.
 
 | item | handle |
 |---|---|
+| 321 | second spring hook undeclared |
 | 320 | double barrel detent seat |
 | 319 | banking yields stopwork-140 |
 | 318 | crown turns running down |
