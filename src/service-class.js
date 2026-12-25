@@ -19,6 +19,7 @@ export const SERVICE_CLASS = Object.freeze({
   'pillars': L('the frame\'s pillars'),
   'Balance cock': L('a cock: its jewels are set for the movement\'s life'),
   'Fork cock': L('a cock'),
+  'Banking pins': L('the fork\'s two stops (§361): pins in the plate, met every other beat and unpriced for wear'),
   'Escape cock': L('a cock'),
   'Fusee cock': L('a cock'),
   'Dial': L('the dial'),

@@ -855,4 +855,5 @@ export default {
   ["FOLDING · only azimuths move"]: "折叠中 · 只有方位角在动",
   ["two wheels that do not mesh are touching"]: "两个不相啮合的轮碰在一起了",
   ["fold instead"]: "改为折叠",
+  ["Two BANKING PINS, steel posts pressed into the base plate on either side of the lever, end its swing. The draw keeps pulling a locked fork outward, and the lever's flank comes to rest on a pin at <code>FORK_BANK_DEG</code>. They stand where the lever is still a solid bar, level with the notch's floor, and are thick enough that the arriving fork bends them by less than <code>HANDOFF_TRACK_TOL</code>. The fork's angle still comes from its law, not from the push on the pin, and a check holds the two in touch."]: "两根限位钉，即压入底板、分立于叉杆两侧的钢柱，终止叉杆的摆动。牵引持续把锁住的擒纵叉向外拉，叉杆的侧面在 <code>FORK_BANK_DEG</code> 处靠上一根钉而停住。它们立在叉杆仍是实心杆的地方，与叉口底部齐平，并且足够粗，使到来的擒纵叉令其弯曲小于 <code>HANDOFF_TRACK_TOL</code>。擒纵叉的角度仍来自它的规律，而不是来自对钉的推力，并有一项检查保证两者相接触。",
 };

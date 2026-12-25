@@ -909,4 +909,5 @@ export default {
   ["FOLDING · only azimuths move"]: "طيّ جارٍ · السموت وحدها تتحرك",
   ["two wheels that do not mesh are touching"]: "عجلتان لا تتعاشقان تتلامسان",
   ["fold instead"]: "اطوِ بدلًا من ذلك",
+  ["Two BANKING PINS, steel posts pressed into the base plate on either side of the lever, end its swing. The draw keeps pulling a locked fork outward, and the lever's flank comes to rest on a pin at <code>FORK_BANK_DEG</code>. They stand where the lever is still a solid bar, level with the notch's floor, and are thick enough that the arriving fork bends them by less than <code>HANDOFF_TRACK_TOL</code>. The fork's angle still comes from its law, not from the push on the pin, and a check holds the two in touch."]: "مسمارا الحدّ، وهما عمودان من الفولاذ مكبوسان في الصفيحة القاعدية على جانبي الذراع، ينهيان تأرجحه. يواصل السحب جذب الشوكة المقفلة إلى الخارج، فيستقر جنب الذراع على مسمار عند <code>FORK_BANK_DEG</code>. ويقفان حيث ما زال الذراع قضيبًا مصمتًا، بمحاذاة قاع الحزّ، وهما من السُّمك بحيث تثنيهما الشوكة عند وصولها بأقل من <code>HANDOFF_TRACK_TOL</code>. وما زالت زاوية الشوكة تأتي من قانونها، لا من الدفع على المسمار، وثمة فحص يُبقي الاثنين متلامسين.",
 };

@@ -907,4 +907,5 @@ export default {
   ["FOLDING · only azimuths move"]: "접는 중 · 방위각만 움직인다",
   ["two wheels that do not mesh are touching"]: "맞물리지 않는 두 휠이 닿아 있음",
   ["fold instead"]: "대신 접기",
+  ["Two BANKING PINS, steel posts pressed into the base plate on either side of the lever, end its swing. The draw keeps pulling a locked fork outward, and the lever's flank comes to rest on a pin at <code>FORK_BANK_DEG</code>. They stand where the lever is still a solid bar, level with the notch's floor, and are thick enough that the arriving fork bends them by less than <code>HANDOFF_TRACK_TOL</code>. The fork's angle still comes from its law, not from the push on the pin, and a check holds the two in touch."]: "두 개의 뱅킹 핀, 곧 레버 양쪽에서 베이스 플레이트에 압입된 강철 기둥이 레버의 흔들림을 끝냅니다. 드로우는 잠긴 포크를 계속 바깥쪽으로 끌어당기고, 레버의 옆면은 <code>FORK_BANK_DEG</code>에서 핀에 닿아 멈춥니다. 핀은 레버가 아직 속이 찬 막대인 곳, 노치 바닥과 같은 위치에 서 있으며, 도착하는 포크가 핀을 <code>HANDOFF_TRACK_TOL</code>보다 적게 휘게 할 만큼 굵습니다. 포크의 각도는 여전히 그 법칙에서 나오며 핀을 미는 힘에서 나오지 않고, 검사가 둘이 맞닿아 있도록 붙잡아 둡니다.",
 };
