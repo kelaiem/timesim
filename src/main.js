@@ -24268,9 +24268,10 @@ const SLIDE_REACH = (() => {
 })();
 const slideHandOf = (spec, frac) => G.makeSlideHand({ length: SLIDE_REACH.near * frac, kind: spec.kind, namePrefix: spec.namePrefix, pipe: spec.pipe,
   widthLength: spec.length, ext: (SLIDE_REACH.far - SLIDE_REACH.near) * frac, overlap: SLIDE_OVERLAP });
-// DECLARED DEBT (§325 landing 7, narrowed by landing 8): the HOUR hand's slider is still set by a FUNCTION of its bearing, not a cam.
-// Landing 8 closed the MINUTE hand (a lazy-tongs on a fixed cam, below). The hour hand has no fixed member at its layer for the
-// same reason landing 7 found; it stays on this function until its own landing. `?hands=slide` is outside every swept point.
+// DECLARED DEBT (§325 landing 7, narrowed by landings 8 and 17): a hand on makeSlideHand is set by a FUNCTION of its bearing, not a
+// cam. Landing 8 closed the MINUTE hand and landing 17 the HOUR hand of a watch without the alarm (both lazy-tongs on fixed cams,
+// below). WITH the alarm the hour hand stays on this function: the alarm hand sweeps the whole disc between the dial and the hour
+// hand, so no fixed member can stand from the dial into the hour layer. `?hands=slide` is outside every swept point.
 // Run one slider out to the tip the hand's bearing allows. `rot` is the hand's rotation about the axis in the dial's
 // frame; its local +Y points along az = π/2 + rot there, the frame the track is cut in.
 const poseSlide = (hand, rot, frac) => {
@@ -24279,7 +24280,46 @@ const poseSlide = (hand, rot, frac) => {
   const tip = SLIDE_REACH.reach(Math.PI / 2 + rot) * frac;
   sl.group.position.y = Math.min(sl.ext, Math.max(0, tip - hand.userData.length));
 };
-const hourHand = SLIDE_HANDS ? slideHandOf(HOUR_HAND_SPEC, SLIDE_REACH.hourFrac) : G.makeHand(HOUR_HAND_SPEC);
+// §325 landing 8 — a lazy-tongs ends TIP_EXT short of the reach (the tip bridge and the blade stand the rest).
+const TIP_EXT = 0.6;
+// §325 landing 17 — THE HOUR HAND'S LAZY-TONGS, driven from BELOW. The minute hand's cam hangs from a stud through the cannon pinion;
+// no stud reaches the hour layer (the nose and the hour tube both turn between), but the DIAL does, once nothing sweeps between
+// the two: a grooved ring on feet planted in the dial, under the hour hand, and the first mid pivot's pin coming down to it through
+// a slot in the arm (geometry.js makeDialCam). The base stands clear of the minute hand's nose, which rises through the lattice's
+// layers (SC.hourBaseY). The hour law is the round face's fraction of the minute's, never under the least reach a tongs can fold to.
+// Null (the slider above, and its debt) with the alarm, whose hand sweeps where the ring would stand, or where nothing solves.
+const HOUR_TONGS = SLIDE_HANDS && !ALARM_BUILT ? (() => {
+  const raw = (az) => SLIDE_REACH.reach(az) * SLIDE_REACH.hourFrac, yb = SC.hourBaseY(CANNON_NOSE_R);
+  const half = SC.PIN_R + PIVOT_BORE_CLEAR + STOCK_MIN_U;                  // the groove's half-width and one wall
+  // the ring stands outside the dial's centre bore by the margin, and may not outrun the face's nearest rail
+  const sol = SC.solveHourFloor({ raw, yb, tipExt: TIP_EXT, midMin: DIAL_CENTER_BORE_R + CLEAR_MARGIN + half, limit: SLIDE_REACH.near });
+  if (!sol) { console.warn('§325 landing 17: no lazy-tongs satisfies the pivot spacing, the reach and the dial\'s bore for the hour hand on this face — it stays a slider set by its bearing'); return null; }
+  const law = SC.flooredReach(raw, sol.floor);
+  const cam = SC.camProfile({ reach: SC.conservativeReach((az) => law(az) - TIP_EXT, 720), geo: sol.geo });
+  // The ring's four FEET stand on plain dial: clear of both sub-dial wells' brass by the margin (a sector well is inside the disc
+  // it is measured by), at the azimuths whose quadrilateral holds the axis deepest, which is the ring's margin against rocking.
+  const wells = [[RESERVE_LOCAL.x, RESERVE_LOCAL.y, reserveR], [SECONDS_LOCAL.x, SECONDS_LOCAL.y, secondsSubR]];
+  const seats = [];
+  for (let deg = 0; deg < 360; deg += 5) {
+    const a = deg * DEG2RAD, R = cam.r[deg * 2], x = R * Math.cos(a), y = R * Math.sin(a);
+    if (wells.every(([wx, wy, wr]) => Math.hypot(x - wx, y - wy) >= wr + DIAL_WALL_HALF + G.DIAL_CAM_FOOT_R + CLEAR_MARGIN)) seats.push([deg, x, y]);
+  }
+  const side = ([, ax, ay], [, bx, by]) => (ax * by - ay * bx) / Math.hypot(bx - ax, by - ay);   // the axis' depth inside a side, taken anticlockwise
+  let best = { depth: 0, feet: null };
+  for (let i = 0; i < seats.length; i++) for (let j = i + 1; j < seats.length; j++) for (let k = j + 1; k < seats.length; k++) for (let l = k + 1; l < seats.length; l++) {
+    const q = [seats[i], seats[j], seats[k], seats[l]], depth = Math.min(side(q[0], q[1]), side(q[1], q[2]), side(q[2], q[3]), side(q[3], q[0]));
+    if (depth > best.depth + 1e-9) best = { depth, feet: q.map((p) => p[0]) };
+  }
+  if (!best.feet) { console.warn('§325 landing 17: the sub-dials leave no four seats on plain dial that hold the hour hand\'s cam about its axis — the hour hand stays a slider set by its bearing'); return null; }
+  return { geo: sol.geo, cam, floor: sol.floor, feet: best.feet, depth: best.depth };
+})() : null;
+if (SLIDE_HANDS && !ALARM_BUILT && !HOUR_TONGS) for (const [unit, mesh] of [['Hour wheel', 'hourTongsPin'], ['Dial', 'hourCamBand']])
+  BUILD_OMITTED.push({ unit, mesh, why: '§325 landing 17: no lazy-tongs or no seat on plain dial solves for the hour hand on this face, so it is a slider' });
+const HOUR_CAM_TOP = -(G.HAND_RBASE_STOCK + CLEAR_MARGIN);   // hour-plane-local: the ring's walls end one margin under the arm's keel
+const hourHand = HOUR_TONGS ? G.makeTongsHand({ geo: HOUR_TONGS.geo, length: HOUR_TONGS.floor, kind: HOUR_HAND_SPEC.kind, namePrefix: HOUR_HAND_SPEC.namePrefix,
+    pipe: HOUR_HAND_SPEC.pipe, widthLength: HOUR_HAND_SPEC.length, tipExt: TIP_EXT,
+    camPin: { rMin: HOUR_TONGS.cam.rMin, rMax: HOUR_TONGS.cam.rMax, zLo: HOUR_CAM_TOP - G.DIAL_CAM_WALL_H + CLEAR_MARGIN } })
+  : SLIDE_HANDS ? slideHandOf(HOUR_HAND_SPEC, SLIDE_REACH.hourFrac) : G.makeHand(HOUR_HAND_SPEC);
 // Minute hand length: tip ON the railroad's rungs — DERIVED from the print's
 // own frame (§125 step 5), mid-rung between the two rails. A printed fraction
 // f lands at world f · 2·DIAL_CANVAS_FILL_F · dialRadius (the canvas square
@@ -24299,10 +24339,9 @@ const MINUTE_HAND_LEN = DIAL_TRACK ? DIAL_TRACK.nearestMid : dialRadius * (2 * G
 const MINUTE_HAND_SPEC = { length: MINUTE_HAND_LEN, kind: 'minute', namePrefix: 'minute',
   pipe: { boreR: MINUTE_PIPE_BORE, outerR: MINUTE_PIPE_OUTER, hang: 'blade' } };
 // §325 landing 8 — THE MINUTE HAND OF A TELESCOPING FACE IS A LAZY-TONGS (src/slide-cam.js): it retracts toward the axis, so it has
-// no tail to sweep the dial centre, and the fixed cam above it has only the first mid pivot's pin moving in its plane. The
-// tongs ends TIP_EXT short of the reach (the tip bridge and the blade stand the rest). Solved ONCE here from the face's own
-// reach law; the cam is the polar curve that puts the tip on that law, steepened no further than 45° of pressure.
-const TIP_EXT = 0.6;
+// no tail to sweep the dial centre, and the fixed cam above it has only the first mid pivot's pin moving in its plane. It
+// is solved ONCE here from the face's own reach law; the cam is the polar curve that puts the tip on that law, steepened
+// no further than 45° of pressure.
 const TONGS = SLIDE_HANDS ? (() => {
   const yb = SC.baseY();   // the first rail pivots' eyes clear the stud's by the one margin each side
   const N = 720, reach = SC.conservativeReach((az) => SLIDE_REACH.reach(az) - TIP_EXT, N);   // the minimum over each sample's neighbours: the tip stays inside the rail BETWEEN samples too
@@ -24310,12 +24349,13 @@ const TONGS = SLIDE_HANDS ? (() => {
   if (!geo) { console.warn('§325 landing 8: no lazy-tongs satisfies the pivot spacing, the reach and the slenderness on this face — the minute hand stays a plain arm'); return null; }
   return { geo, cam: SC.camProfile({ reach, geo }) };
 })() : null;
+if (SLIDE_HANDS && !TONGS) BUILD_OMITTED.push({ unit: 'Dial', mesh: 'slideStud', why: '§325 landing 8: no lazy-tongs solves for the minute hand on this face, so it is a plain slider with no cam to carry' });
 const minuteHand = TONGS ? G.makeTongsHand({ geo: TONGS.geo, length: SLIDE_REACH.near, kind: MINUTE_HAND_SPEC.kind, namePrefix: MINUTE_HAND_SPEC.namePrefix,
     pipe: MINUTE_HAND_SPEC.pipe, widthLength: MINUTE_HAND_SPEC.length, tipExt: TIP_EXT })
   : SLIDE_HANDS ? slideHandOf(MINUTE_HAND_SPEC, 1) : G.makeHand(MINUTE_HAND_SPEC);
 // the tongs' pose at the minute hand's bearing: `rot` is the hand's rotation about the axis in the dial's frame; its local +Y
 // points along az = π/2 + rot there, the frame the cam's polar curve is cut in
-const poseTongs = (hand, rot) => { const t = hand.userData.tongs; if (!t || !TONGS) return; t.place(SC.poseAt({ cam: TONGS.cam, geo: TONGS.geo, bearing: Math.PI / 2 + rot }).h); };
+const poseTongs = (hand, rot, drive) => { const t = hand.userData.tongs; if (!t || !drive) return; t.place(SC.poseAt({ cam: drive.cam, geo: drive.geo, bearing: Math.PI / 2 + rot }).h); };
 // TODO 118 — the minute hand's lift over the hour plane, DERIVED at last.
 // This was `2.3`, a literal sized for the pre-§125 fat cylindrical rods
 // ("rHour + rMinute ≈ 2.10") and never re-cut: §125 widened the plans past
@@ -24335,11 +24375,10 @@ const poseTongs = (hand, rot) => { const t = hand.userData.tongs; if (!t || !TON
 // 0.678 (corner plane over keel).
 // Sanity, not derivation: the resulting 0.26 mm of blade air sits inside
 // the 0.2–0.3 mm running clearance real hands are set with.
-minuteHand.position.z = coaxialLift(
-  [...hourHand.userData.sections,
-    { name: 'hour tube', rIn: HOUR_TUBE_INNER * RING_GEO_FLATS, rOut: HOUR_TUBE_OUTER, zLo: -Infinity, zHi: hourHand.userData.pipe.zHi }],
-  minuteHand.userData.sections);
+const HOUR_TUBE_SECTION = { name: 'hour tube', rIn: HOUR_TUBE_INNER * RING_GEO_FLATS, rOut: HOUR_TUBE_OUTER, zLo: -Infinity, zHi: hourHand.userData.pipe.zHi };
+minuteHand.position.z = coaxialLift([...hourHand.userData.sections, HOUR_TUBE_SECTION], minuteHand.userData.sections);
 handsGroup.add(minuteHand);
+if (HOUR_TONGS) handsGroup.add(G.makeDialCam({ r: HOUR_TONGS.cam.r, zTop: HOUR_CAM_TOP, zFace: -aesthetics.dial.hands.handsGroupZOffset, bury: 0.4, feet: HOUR_TONGS.feet }));   // 0.4 buried: the motion works' stud's rule
 
 // Small-seconds display — the hand rides the fourth wheel's own axis via
 // the slip-coupled display arbor (see secondsCamArbor: heart cam + through
@@ -65257,7 +65296,7 @@ function tick(t) {
   // to a movement-frame quantity carries the NEGATED value to be the same rigid
   // body. `reserveHand` (below) always did this; these did not.
   minuteHand.rotation.z = -minuteA;
-  if (SLIDE_HANDS) poseTongs(minuteHand, minuteHand.rotation.z);
+  if (SLIDE_HANDS) poseTongs(minuteHand, minuteHand.rotation.z, TONGS);
   // Hour hand: NOT minuteA/12. The angle is carried through the motion
   // works' two real meshes — cannon pinion → minute wheel, then minute
   // pinion → hour wheel — from their tooth counts, the same way every
@@ -65307,7 +65346,8 @@ function tick(t) {
   }
   // TODO 115 — dial-side: carries the negated movement-frame angle.
   hourWheelGroup.rotation.z = -mwHourA;
-  if (SLIDE_HANDS) poseSlide(hourHand, hourWheelGroup.rotation.z, SLIDE_REACH.hourFrac);
+  if (HOUR_TONGS) poseTongs(hourHand, hourWheelGroup.rotation.z, HOUR_TONGS);
+  else if (SLIDE_HANDS) poseSlide(hourHand, hourWheelGroup.rotation.z, SLIDE_REACH.hourFrac);
   // TODO 129 — THE HOUR, AS THE ALARM BRANCH READS IT: the hour wheel's own
   // dial-local angle, ONE source. Everything on the alarm side that is keyed
   // to the hour — the release disc's law (both copies), the setting train's
@@ -68628,7 +68668,11 @@ refreshConfigMark();
   // and the one margin), and the minute plane rides up over the hour's. The allowance is those layers and nothing else,
   // so a build that grows for any other reason still fails; the default build has no sliders and the cap as it was.
   const SLIDE_ALLOWANCE_MM = SLIDE_HANDS
-    ? [hourHand, minuteHand].reduce((t, h) => t + (h.userData.tongs
+    ? [hourHand, minuteHand].reduce((t, h) => t + (h === hourHand && HOUR_TONGS
+        // §325 landing 17: what the hour's tongs lifts the minute plane by, over the lift the two plain hands need (the minute pipe
+        // hangs inside the lattice, so this is less than the lattice's own height)
+        ? minuteHand.position.z - coaxialLift([...hourHand.userData.sections.filter((q) => !q.name.startsWith('tongs')), HOUR_TUBE_SECTION], minuteHand.userData.sections)
+        : h.userData.tongs
         ? (h.userData.tongs.zTop - h.userData.topRise + CLEAR_MARGIN)                       // §325 landing 8: base plate to the cam's roof, a margin over
         : (h.userData.slide.slider.userData.floorDrop + h.userData.slide.slider.userData.topRise + CLEAR_MARGIN)) * UNIT_MM, 0) : 0;
   const CASE_HEIGHT_CAP_MM = CASE_HEIGHT_MAX_MM + SLIDE_ALLOWANCE_MM;

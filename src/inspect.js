@@ -38,7 +38,7 @@ import { ZERO_AREA_MAX, CLEAR_MARGIN, HANDOFF_TRACK_TOL, UNIT_MM, Z_DIAL, SLENDE
   STEEL_E_PA, SELECTOR_DETENT_WINDOW_MN, CASE_PUSHER_INPUT_N,  // §137: the one steel + the declared envelopes
   ROUTE_SPEC, ROUTE_UNIT_NAME, SPEC,                                    // §36 Apply: the same predicate that builds the unit, and the same name
   SLENDER_OVERHANG_K, MOVEMENT_SENSE, rigidSplit,
-  TURN_LD_MAX, TURN_LD_UNSUPPORTED, SPRING_SIGMA_Y_PA, CLICK_STEEL_SIGMA_Y_PA, LINE_CONTACT_FIRST_YIELD_P0_PER_Y, STEEL_NU, ESCAPE_STEEL_SIGMA_Y_PA, ESCAPE_STEEL_SIGMA_Y_BAND, ESCAPE_TIP_R_M, ESCAPE_TIP_R_BAND, LINE_CONTACT_SHAKEDOWN_P0_PER_Y, ESCAPE_STEEL_HARDNESS_BAND, TABOR_H_OVER_SIGMA_Y, TABOR_TOLERANCE, CUT_TOOL_R_M, CUT_CONCAVE_MIN_DEG, SERVICE_INTERVAL_YEARS, DESIGN_LIFE_YEARS, JULIAN_YEAR_S, WEAR_K_BAND, PIVOT_MIN_U, STOCK_MIN_U, MAINSPRING_SIGMA_Y_PA, MAINSPRING_E_PA, MAINSPRING_ALPHA_MIN, AMPLITUDE_CLAIM_DEG, AMPLITUDE_PEAK_DEG, AMPLITUDE_TARGET_DEG, BAL_RIM_F, BAL_RIM_STEP, BALANCE_R_SPEC, BALANCE_R_REF, BALANCE_R_CASE_BOUND, BAL_R_STEP, IMPULSE_WIDTH, AMPLITUDE_POSED_DEG, STOPWORK_BUILT, GEARED_BUILT, F_BALANCE, FRICTION, OIL_AGEING } from './layout.js';   // §233's turning ceiling — the other slenderness        // §54's overhang multiplier — shared, because §36 sizes against it; TODO 115's sense, because a pose that says "backward crown" has to know which way that is
+  TURN_LD_MAX, TURN_LD_UNSUPPORTED, SPRING_SIGMA_Y_PA, CLICK_STEEL_SIGMA_Y_PA, LINE_CONTACT_FIRST_YIELD_P0_PER_Y, STEEL_NU, ESCAPE_STEEL_SIGMA_Y_PA, ESCAPE_STEEL_SIGMA_Y_BAND, ESCAPE_TIP_R_M, ESCAPE_TIP_R_BAND, LINE_CONTACT_SHAKEDOWN_P0_PER_Y, ESCAPE_STEEL_HARDNESS_BAND, TABOR_H_OVER_SIGMA_Y, TABOR_TOLERANCE, CUT_TOOL_R_M, CUT_CONCAVE_MIN_DEG, SERVICE_INTERVAL_YEARS, DESIGN_LIFE_YEARS, JULIAN_YEAR_S, WEAR_K_BAND, PIVOT_MIN_U, STOCK_MIN_U, MAINSPRING_SIGMA_Y_PA, MAINSPRING_E_PA, MAINSPRING_ALPHA_MIN, AMPLITUDE_CLAIM_DEG, AMPLITUDE_PEAK_DEG, AMPLITUDE_TARGET_DEG, BAL_RIM_F, BAL_RIM_STEP, BALANCE_R_SPEC, BALANCE_R_REF, BALANCE_R_CASE_BOUND, BAL_R_STEP, IMPULSE_WIDTH, AMPLITUDE_POSED_DEG, STOPWORK_BUILT, GEARED_BUILT, F_BALANCE, FRICTION, OIL_AGEING, ALARM_BUILT } from './layout.js';   // §233's turning ceiling — the other slenderness        // §54's overhang multiplier — shared, because §36 sizes against it; TODO 115's sense, because a pose that says "backward crown" has to know which way that is
 import { auditLubrication, LUBRICATION, LUBRICATION_DEBT, LUBRICATION_WAIVERS, REGIME_INFO } from './lubrication.js';   // §247 tier one
 import { judgeServiceClass, SERVICE_CLASS, EXPENDABLE_PARTS } from './service-class.js';   // TODO 299 step 1
 import { LOCK_DEG, RUN_DEG } from './escapement.js';   // TODO 299 row 22: the lock is declared against shock and the run is not, so the run is the wear budget's spendable share
@@ -3254,6 +3254,11 @@ if (GEARED_BUILT) EXPECTED_CONTACT_FLOORS.push(
   },
 );
 
+// §325 landing 17 — THE SLIDING HOUR HAND'S DRIVE: its first mid pivot's pin rides the grooved ring standing on the dial, a running
+// fit declared on the pair's own row and held (in the groove, touching neither wall) by tools/probe-325-hour-cam.mjs.
+if (SPEC.hands === 'slide' && !ALARM_BUILT)
+  EXPECTED_CONTACT_FLOORS.find((r) => r.a === 'Hour wheel' && r.b === 'Dial').contacts.push(['hourTongsPin', 'hourCamBand']);
+
 // TODO 6's check: sweep each row's unit pair with its declared contacts
 // EXCLUDED, and hold the remainder to the row's floor. REPORT-first (§50's
 // arc: report, triage, then gate) — `ok` is per-row and the caller decides.
@@ -5449,6 +5454,9 @@ if (FRAME_LANDS) PLATE_SEATS.push(
   { unit: "Three-quarter plate", mesh: "plateScrewLand", kind: "fastened", why: "the land ring under each screw head, bearing on the base plate's rim land (§325 landing 6)" },
   { unit: "Three-quarter plate", mesh: "screwShanks", kind: "fastened", why: "the back plate's screws, threaded into the lands' tapped bores (§325 landing 6)" },
   { unit: "Three-quarter plate", mesh: "threeQuarterPlate", kind: "fastened", why: "the slab itself, which the screws hold on the lands: it stands a bevel's width off each land's rim, inside CLEAR_MARGIN by construction (§325 landing 6)" },
+);
+if (SPEC.hands === 'slide') PLATE_SEATS.push(
+  { unit: "Dial", mesh: "slideStud", kind: "planted", why: "the sliding minute hand's centre stud, buried in the plate and rising through the cannon pinion to the fixed cam (§325 landing 8)" },
 );
 export const PLATE_CLEARANCE_DEBT = [
   // Frozen at the arrival depth (the measured minimum over digestPoses, rounded
