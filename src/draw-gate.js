@@ -39,7 +39,8 @@ class Tape {
   keep() { const t = this.was; this.was = this.now; this.now = t; this.wasN = this.n; }
 }
 
-export function createDrawGate(renderer, scene, camera) {
+// `within(render)` wraps the draw itself: draw-batches.js stands the parts' batches in for it.
+export function createDrawGate(renderer, scene, camera, within = (render) => render()) {
   const pic = new Tape(), cast = new Tape();
   const ids = new WeakMap(); let nextId = 1;
   const idOf = (o) => { let i = ids.get(o); if (!i) ids.set(o, i = nextId++); return i; };
@@ -191,7 +192,7 @@ export function createDrawGate(renderer, scene, camera) {
     scene.matrixWorldAutoUpdate = false;           // done above, and the same matrices
     const before = []; for (const m of seen) before.push(m.version);
     try {
-      renderer.render(scene, camera);
+      within(() => renderer.render(scene, camera));
     } finally {
       scene.matrixWorldAutoUpdate = auto;
       lamps.forEach((l, i) => { l.shadow.autoUpdate = held[i]; });

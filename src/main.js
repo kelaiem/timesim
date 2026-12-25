@@ -13,6 +13,8 @@ import { aesthetics, confirmAestheticsBoot, writeOverrides, clearOverrides, seri
 import { loadState, saveState, clearState, hasState } from './state.js';
 import { isSoftwareRenderer, savedView } from './boot-view.js';   // the view a boot opens in — one law, read here and by the loading screen (index.html)
 import * as BD from './balance-drive.js';
+import { createSpringBlend } from './draw-spring.js';   // §109 — the hairspring between its solved shapes
+import { createDrawBatches } from './draw-batches.js';   // §355 — parts of one material drawn in one call
 import { createDrawGate } from './draw-gate.js';   // §354 — the live loop draws only a changed picture
 import { FIXED_DT, frameSteps } from './frame-step.js';   // §109 — how a frame's watch time is cut into ticks
 import { foldUnderPlate, underPlateMetal, underPlateCurvedSpring, underPlateBanking, UNDER_PLATE, ROCKING_BAR_INPUTS } from './keyless-rocking-bar.js';   // §334 landing 5a: the winding coupling's rocking bar, under the plate   // §246 tier two — the driven balance (pure; the live loop steps it)
@@ -445,7 +447,8 @@ scene.background = new THREE.Color(sceneAesthetic.backgroundColor);
 scene.fog = new THREE.Fog(sceneAesthetic.fogColor, 180, 420); // seed band; updateDepthLimits() re-derives it from the live camera every frame (§60 remainder)
 
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 2000);
-const drawGate = createDrawGate(renderer, scene, camera);   // §354
+let drawBatches = null;   // §355 — made at the end of the build, when there is a movement to copy
+const drawGate = createDrawGate(renderer, scene, camera, (render) => (drawBatches ? drawBatches.within(render) : render()));   // §354
 renderer.domElement.addEventListener('webglcontextrestored', () => drawGate.invalidate());   // the glass and both shadow maps went with the context
 camera.position.set(60, 55, 90);
 
@@ -68108,6 +68111,8 @@ let CASED_DEPTH_MM = NaN;
   // casting at the LIGHT, so this traverse adds nothing a tier cannot shed.
   movement.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 }
+drawBatches = createDrawBatches(scene, camera, movement);   // §355 — it copies nothing until the live loop runs
+const springBlend = createSpringBlend(hairspring);   // §109
 refreshUnitOptions(); // …and rebuild the selector now that it is (the boot call above ran a Chain short)
 
 // One frame's worth of simulation, script/sync stepping, camera tween and
@@ -68241,7 +68246,8 @@ function advanceFrame(realDt, wallDt = realDt, budgetMs = Infinity) {
   updateMeasureLeaders();  // §49 tie-in: a selected part's extent moves with the mechanism
   updateSndFlash(realDt); // real wall-clock decay, like CAM_SNAP_TAU -- not scaled by timeScale
   selfie.update(performance.now(), camera, controls.target);   // §290: re-aims and re-bakes only while on, at its own wall-clock rate
-  drawGate.draw();   // skipped when the picture would be the one on the glass (draw-gate.js)
+  drawBatches.work();
+  springBlend.within(drawGate.draw);   // skipped when the picture would be the one on the glass (draw-gate.js)
 }
 
 // §238 — THE BOOT SCREEN'S RETIRE, and it belongs to the first PAINTED FRAME
@@ -69236,7 +69242,7 @@ window.__clock = {
     scene.updateMatrixWorld(true);
   },
   render() { renderer.render(scene, camera); drawGate.invalidate(); },
-  drawGate,
+  drawGate, drawBatches, springBlend,
   // Guided demo/tour (BUILT §5/§17) hooks — for unattended verification.
   startDemo() { scriptStart(DEMO_STEPS, document.getElementById('btn-demo')); },
   startCouplingDemo() { scriptStart(ALARM_COUPLING_STEPS, document.getElementById('btn-coupling')); }, // §34 first slice

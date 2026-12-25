@@ -17,7 +17,11 @@
 //      leaves the driven balance's τ and the alarm's strike phase where they were.
 //   4. THE GOVERNOR'S ANCHOR: ringing at GOV_SCALE, frames per anchor cycle ≥ 10,
 //      and the drawn swing reaches both ends of the anchor's own travel.
-//   5. AUTO-SAVE: through frame() itself, one save per 5 s of wall time while the
+//   5. THE HAIRSPRING (src/draw-spring.js): what the live draw wears moves on every frame at 0.02×, in the solid and the
+//      line view; is the solved shape at a solved wind; keeps its inner end on the staff; is within half its wire of a
+//      solved shape it was not given; and leaves the solved shape on the mesh. CONTROL: the mesh alone, which must
+//      hold still for most frames.
+//   6. AUTO-SAVE: through frame() itself, one save per 5 s of wall time while the
 //      movement advances (fast-forward included); once paused, at most the one that
 //      records its last advance, then none. The speed slider's value reaches the save.
 import { installHost } from './native/host.mjs';
@@ -120,7 +124,55 @@ const RING = { tau: 0.13, crownPullT: 0, leverEngage: 0, tension: 1, alarmStrike
   ok((dhi - dlo) / (hi - lo) > 0.98, `governor: drawn swing ${((dhi - dlo) * DEG).toFixed(2)}° of the anchor's ${((hi - lo) * DEG).toFixed(2)}°`);
 }
 
-// --- 5. auto-save, through frame()
+// --- 5. the hairspring
+{
+  const spring = C.scene.getObjectByName('hairspringCoil'), U = spring.userData, { tube } = U.windAt(), line = U.spiralLine;
+  const far = (a, b) => { let m = 0; for (let i = 0; i < a.length; i += 3) m = Math.max(m, Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1])); return m; };
+  const pos = (g) => Float32Array.from(g.attributes.position.array);
+  C.resetInputs(); C.setTimeScale(0.02);
+  const draw = C.drawGate.draw; let worn = null;
+  C.drawGate.draw = () => { worn = { s: pos(tube.geometry), l: pos(line.geometry), g: tube.geometry }; return draw(); };
+  let p = null, stillMix = 0, stillLine = 0, stillSolved = 0, left = 0, lastId = null, stepMix = 0, stepSolved = 0, lastSolved = null; const N = 240;
+  for (let i = 0; i <= N; i++) {
+    C.advanceFrame(1 / 60);
+    if (tube.geometry === worn.g) left++;
+    const solved = pos(tube.geometry);
+    if (p) {
+      const d = far(worn.s, p.s); if (d === 0) stillMix++; stepMix = Math.max(stepMix, d);
+      if (far(worn.l, p.l) === 0) stillLine++;
+      if (tube.geometry.id === lastId) stillSolved++; else if (solved.length === lastSolved.length) stepSolved = Math.max(stepSolved, far(solved, lastSolved));
+    }
+    p = worn; lastId = tube.geometry.id; lastSolved = solved;
+  }
+  C.drawGate.draw = draw;
+  ok(stillMix === 0 && stillLine === 0, `spring 0.02×: ${stillMix} of ${N} frames still, ${stillLine} in the line view; largest step ${stepMix.toFixed(4)}`);
+  ok(stillSolved / N > 0.5, `control: the solved shapes alone hold still for ${Math.round(100 * stillSolved / N)}% of them, largest step ${stepSolved.toFixed(4)}`);
+  ok(left === 0, `spring: the solved shape is back on the mesh after every draw (${left} left behind)`);
+
+  // Winds chosen on and between the solved ones. windAt's position is in frames, so its slope is the frame step.
+  const wearing = () => C.springBlend.within(() => pos(tube.geometry));
+  U.setWind(0); const p0 = U.windAt().position; U.setWind(0.1); const step = 0.1 / (U.windAt().position - p0);
+  let onSolved = 0, slip = 0, corner = 0; const reach = Math.floor(p0) - 1;
+  // the wire's middle at the collet: the first ring of the tube, its closing vertex left out
+  const inner = (a) => { let x = 0, y = 0; for (let i = 0; i < 4; i++) { x += a[i * 3] / 4; y += a[i * 3 + 1] / 4; } return Math.atan2(y, x); };
+  U.setWind(0); const rest = inner(wearing());
+  for (let k = -reach; k <= reach; k += 7) {
+    U.setWind(k * step); const s = U.windAt(), at = s.w < 0.5 ? s.a : s.b;
+    onSolved = Math.max(onSolved, far(wearing(), at.attributes.position.array));
+    for (const f of [0.25, 0.5, 0.8]) { const th = (k + f) * step; U.setWind(th); slip = Math.max(slip, wrap(inner(wearing()) - rest - th)); }
+    // Mixed across TWO steps against the solved shape between them: a corner cut four times the live one's.
+    U.setWind((k + 0.5) * step); const a = U.windAt(); U.setWind((k + 1.5) * step); const b = U.windAt();
+    const A = a.a.attributes.position.array, B = b.b.attributes.position.array;
+    corner = Math.max(corner, far(A.map((v, i) => (v + B[i]) / 2), a.b.attributes.position.array) / 4);
+  }
+  ok(onSolved < 1e-5, `spring: at a solved wind the draw is the solved shape (${onSolved.toExponential(1)})`);
+  ok(slip * DEG < 0.05, `spring: its inner end stays on the staff to ${(slip * DEG).toFixed(4)}° (the nearest shape is up to ${(step / 2 * DEG).toFixed(2)}° off)`);
+  ok(corner < U.ribbonR / 2, `spring: between two shapes it is ${corner.toFixed(5)} from the solved one at worst; its wire is ${(2 * U.ribbonR).toFixed(4)} thick`);
+  let threw = false; try { C.springBlend.within(() => { throw new Error('x'); }); } catch { threw = true; }
+  ok(threw && tube.geometry !== worn.g && line.geometry.attributes.position.count > 0, 'spring: a draw that throws leaves the solved shape too');
+}
+
+// --- 6. auto-save, through frame()
 {
   C.resetInputs(); C.setTimeScale(0.1);
   let now = performance.now() + 1000;

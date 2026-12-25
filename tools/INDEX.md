@@ -4,7 +4,7 @@
 
 # The instruments
 
-466 scripts. **335 are ACCEPTANCE tests** — they decide and exit non-zero.
+467 scripts. **336 are ACCEPTANCE tests** — they decide and exit non-zero.
 **131 are REPORTS** — they print and leave the judgement to you. Choosing the wrong kind is how
 a measurement gets mistaken for a verdict.
 
@@ -371,6 +371,7 @@ when a question was asked; the summaries are what it answered.
 | `probe-detector-site.mjs` |  | acceptance | WHERE CAN THE ALARM DETECTOR STAND OFF THE CENTRE COLUMN, AND CAN TWO 1:1 IDLERS REACH IT? — §278 landing 4's site report for the satellite fold. The detector (the set-carried disc with its notched track, the hour-carried reader collar and its pin, TODO 144's seat plate and pad, and the feeler that reads the collar) stands on the hour tube today and spends 5.312 u of the 7.240 u dial-side band. The owner's decision (§278's study): carry it to a SATELLITE arbor fed by two 1:1 idlers, one carrying the hour wheel's angle and one the alarm setting wheel's — TODO 117's topology, unchanged (the 'alarm detector' line spec's `orbit`, `setCarry` and `discStill` rows are what the transfers must keep). The study estimated the station at r ≈ 14, az 300–315°. This measures it. NO METAL MOVES: every candidate is the stack as it is today, carried in plan, and measured. |
 | `probe-dial-colour-link.mjs` |  | acceptance | DOES THE DIAL'S COLOUR SURVIVE A LINK — AND WHOSE COLOUR WINS? Acceptance. `?dialcol=rrggbb` is FINISH travelling in a URL, which puts it between two things that were previously separate: the aesthetics store (browser-local, persisted, the viewer's own taste) and the share link (a claim about a watch someone else will see). Six behaviours fall out of that, and every one of them is a decision rather than an implementation detail — so they are asserted here rather than left to be rediscovered. |
 | `probe-direction-guards.mjs` |  | acceptance | WHICH REVERSALS WOULD THE BUILD CATCH? — the safety net TODO 115 needed, and now the one that keeps its landing honest. |
+| `probe-draw-batches.mjs` |  | acceptance | DO THE BATCHES DRAW THE SAME WATCH? — §355. Acceptance: exits non-zero on any failure. |
 | `probe-draw-gate.mjs` |  | acceptance | IS A SKIPPED DRAW REALLY THE SAME PICTURE? — §354. Acceptance: exits non-zero on any failure. |
 | `probe-drum-azimuth.mjs` |  | report | Where else can the MAINSPRING DRUM stand? |
 | `probe-experimental-specs.mjs` |  | acceptance | DOES EVERY OPTION THE EXPERIMENTAL BUILD GROUP OFFERS BUILD WHAT IT SAYS, SILENTLY? Acceptance (exit 1 on any failure). |
