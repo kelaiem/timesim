@@ -22,6 +22,7 @@
 // Usage:  node tools/stamp-release.mjs <version>
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, posix } from 'node:path';
+import { stripTree } from './strip-comments.mjs';   // needs `npm ci` in tools/ (acorn)
 
 const version = process.argv[2];
 if (!version) {
@@ -30,6 +31,10 @@ if (!version) {
 }
 const q = `?v=${encodeURIComponent(version)}`;
 let rewrites = 0;
+
+// §359 — the published copy goes without its comments. FIRST, so the walk below versions and precaches only URLs the code
+// asks for, never one a comment mentions. This edits the tree it runs in, which is always an extracted payload.
+stripTree('src');
 
 // §79 — the precache manifest is a BY-PRODUCT of this walk: every URL the
 // stamp rewrites is a URL a shipped page will ask for, so collecting them

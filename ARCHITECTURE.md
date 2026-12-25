@@ -127,6 +127,7 @@ app, which is what lets it be loaded from a console against any deployed build.
 | `battery-union.mjs` | Merges a restricted run's fresh rows with a baseline's untouched rows, so gates always run over a payload describing every pair. |
 | `payload.sh` | **The only definition of the deployed payload** — the app, `vendor/`, the licences. Both deploys call it. |
 | `stamp-release.mjs` | §28 — stamps every asset URL `?v=<version>`, emits `version.json`, bakes `sw.js`'s `VERSION`/`PRECACHE` from the same walk. |
+| `strip-comments.mjs` | §359 — called by the stamper: the published code without its comments, proved token for token and line for line. |
 | `build-pages.mjs` | Finishes one extracted payload tree into one Pages environment, using the same stamper. |
 | `offline-check.mjs` | Stands up two stamped releases on one origin behind a repointed symlink and boots both offline. Exercises release machinery the battery deliberately never runs. |
 | `explain-i18n.mjs`, `explain-quotes.mjs` | Tier-two coverage/extraction, and the gate that the explainer still quotes the source. |

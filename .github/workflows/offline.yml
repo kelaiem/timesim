@@ -61,6 +61,7 @@ on:
       - 'manifest.webmanifest'
       - 'tools/offline-check.mjs'
       - 'tools/stamp-release.mjs'
+      - 'tools/strip-comments.mjs'
       - 'tools/build-pages.mjs'
       - '.github/workflows/offline.yml'
       # the one Chromium install every browser job here calls
@@ -99,6 +100,9 @@ jobs:
       # earlier run fetched.
       - name: Install Chromium
         uses: ./.github/actions/install-chromium   # bounded apt from cached .debs, then the cached browser
+
+      - name: A release's code is the source's, without its comments
+        run: node tools/strip-comments.mjs --check
 
       - name: Offline acceptance
         working-directory: tools

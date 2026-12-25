@@ -123,6 +123,12 @@ jobs:
         with:
           node-version: 22
 
+      # §359 — the stamper strips the published copy's comments with a parser (acorn, pinned by the lockfile's hash).
+      # No install scripts: this job can write to the repository.
+      - name: Install the stamper's parser
+        working-directory: tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       # Promotion is a git push, not a setting: the production pointer is a real
       # branch anyone can read, `git log` and revert. Validated before it moves —
       # promoting a version that was never released would publish a tree that no

@@ -177,6 +177,12 @@ jobs:
           VERSION: ${{ needs.release.outputs.version }}
         run: node tools/saved-answers.mjs "$VERSION"
 
+      # §359 — the stamper strips the published copy's comments with a parser (acorn, pinned by the lockfile's hash).
+      # No install scripts: this job can write to the repository.
+      - name: Install the stamper's parser
+        working-directory: tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       # §28 layer 1 — version every asset URL so a browser cannot serve a
       # stale one, and emit version.json for the running app to poll. URLs
       # stay RELATIVE and carry ?v=<version>: the site is distributed as the

@@ -1235,6 +1235,9 @@ deliberately RELATIVE (the web root may be the symlink itself; an
 absolute `/<releases>/<version>/` rebase 404s the whole app). All
 dev/CI dependencies live under `tools/` so the app itself stays
 dependency-free, and the release payload excludes `tools/`.
+Since §359 the stamper also strips the published copy's comments
+(`tools/strip-comments.mjs`, proved token for token, lines kept), so it needs
+`npm ci` in `tools/`; the source keeps every one.
 
 `pages.yml` (§88) publishes to GitHub Pages in three
 environments — `development` ← tip of `main`, `testing` ← the newest
