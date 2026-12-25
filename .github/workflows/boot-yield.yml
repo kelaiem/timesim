@@ -52,6 +52,9 @@ on:
       - 'tools/probe-267-boot-progress.mjs'
       - 'tools/probe-draw-gate.mjs'
       - 'tools/probe-357-bisect-sure.mjs'
+      - 'tools/saved-answers.mjs'
+      - 'tools/probe-358-saved-answers.mjs'
+      - 'tools/native/**'
       - 'tools/probe-draw-batches.mjs'
       - 'tools/package-lock.json'
       - '.github/workflows/boot-yield.yml'
@@ -127,3 +130,17 @@ jobs:
             boot-progress.json
           if-no-files-found: warn
           retention-days: 14
+
+  # §358 — the answers a release carries: the tape bit for bit, the replayed
+  # watch the recorded one, and three spoiled records each caught. Native boots,
+  # no browser; 85 s on a 4-vCPU container, five boots, three of them at once.
+  saved-answers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: A release that reads its answers opens the same watch
+        run: node tools/probe-358-saved-answers.mjs

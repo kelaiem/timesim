@@ -4,7 +4,7 @@
 
 # The instruments
 
-468 scripts. **337 are ACCEPTANCE tests** — they decide and exit non-zero.
+470 scripts. **339 are ACCEPTANCE tests** — they decide and exit non-zero.
 **131 are REPORTS** — they print and leave the judgement to you. Choosing the wrong kind is how
 a measurement gets mistaken for a verdict.
 
@@ -305,6 +305,7 @@ when a question was asked; the summaries are what it answered.
 | `probe-349-usage.mjs` | §349 | acceptance | §349 landing 1 — the usage tally's acceptance probe. Exits non-zero on any failed rule. Every rule has a control: a reading that would pass with the feature broken is not a reading. |
 | `probe-353-seat-blade.mjs` | §353 | acceptance | ACCEPTANCE — IS THE ALARM RELEASE SEAT'S PAD BLADE DRAWN AS THE SPRING ITS ARITHMETIC SAYS, AND IS IT LOCATED SO IT CANNOT SWIVEL? (§353) |
 | `probe-357-bisect-sure.mjs` | §357 | acceptance | DOES THE SHORT BISECTION RETURN THE LONG ONE'S ANSWER, TO THE LAST BIT? — src/bisect-sure.js, held against the plain loop it stands in for. ACCEPTANCE, pure Node, no boot, a few seconds. |
+| `probe-358-saved-answers.mjs` | §358 | acceptance | DOES A RELEASE THAT READS ITS SAVED ANSWERS OPEN THE SAME WATCH, AND IS A WRONG ANSWER CAUGHT? — src/answer-tape.js and tools/saved-answers.mjs. ACCEPTANCE, native boots only (no browser), about a minute and a half. |
 | `probe-36-apply.mjs` | §36 | acceptance | §36 Apply — the acceptance, and the only place the APPLIED tree is judged. |
 | `probe-50-clutch.mjs` | §50 | report | TODO 50 — the stem clutch, measured in the movement. |
 | `probe-50-coupling.mjs` | §50 | report | Boot test-geometry.html headless and report the build log + a lift-law sanity table. |
@@ -459,6 +460,7 @@ when a question was asked; the summaries are what it answered.
 | `rebrickable-subset.mjs` |  | acceptance | Writes src/technic-rebrickable.js (BUILT §309): the SUBSET of Rebrickable's full download (rebrickable.com/downloads, CSV) and BrickLink's catalogue download that the parts list's SUBSTITUTES need, so every candidate id, relationship, mapping and count is READ from those files and never typed (§300's rule, §301's pattern). The whole downloads are ~160 MB and are not committed. |
 | `report-diff.mjs` |  | acceptance | §338 landing 3 (§227's precondition) — ARE TWO BATTERY REPORTS THE SAME VERDICT, LEAF FOR LEAF? |
 | `runner-ready.mjs` |  | acceptance | §251 — IS THE SELF-HOSTED BATTERY HOST READY, ASKED FROM OFF THE HOST? Acceptance: exit 0 READY, 1 NOT READY, 2 CANNOT TELL (no token, API error). |
+| `saved-answers.mjs` |  | acceptance | SAVE A RELEASE TREE'S SOLVED ANSWERS, so its pages open without solving them again (§358), and refuse to if the watch they open is not the same watch. |
 | `second-barrel-seats.mjs` |  | report | §339 — THE SECOND BARREL'S SEAT LAW, one copy for the probes that read it (tools/probe-339-second-barrel.mjs, the report over every radius, and tools/probe-339-parallel-barrel.mjs, the acceptance of the declared PARALLEL_BARREL). Pure: it reads one boot's room record (tools/probe-twin-barrel-room.mjs' EXPR, with the bands [span, coupling band] set on __roomGrid) and the fusee's wind record, and places nothing. |
 | `servers.mjs` |  | report | TODO 131 — WHO OWNS THAT SERVER? Every instrument in this directory spawns its own static server (`python3 -m http.server`, or `dev_server.py` for the battery and the i18n checker) and reaps it on its last line — so a probe that THROWS leaves the server behind, and the next run on that port reads the orphan (SKILL.md, "a crashed probe leaves its server running"). The advice used to be `pgrep -af "[h]ttp[.]server"` and a kill by hand, and that is how the full battery was killed mid-run at its final anchor: its dev server on a random port looked exactly like an orphan, because a port number says nothing about ownership. |
 | `service-life-data.mjs` |  | acceptance | WRITES src/service-life-data.json: what service-life.html draws — the escape wheel's club tooth and the century of wear TODO 299 prices on it. The page cannot boot the movement (it is display only and sim-code-free, like the gong bench: the battery never sees it), so the record is GENERATED here from a booted build and committed, never typed, and --check re-derives it. |

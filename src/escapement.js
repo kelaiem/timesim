@@ -38,6 +38,8 @@
 // pacing is a timing, not a coefficient: both ends are contacts, and the boot
 // asserts below hold the paced tooth behind the face it is landing on.
 
+import { answer } from './answer-tape.js';   // §358
+
 // The horological constants, declared with their sources (CLAUDE.md rule 1's
 // accepted form for a quantity a watchmaker chooses rather than one the
 // movement forces). They lived inside makePalletFork until TODO 226 step 3.
@@ -493,7 +495,8 @@ export function* pinNotchSteps({ d, r, pinR, shake, letoffHalfRad, runRad, lockR
   };
   // the banked pin leaving at +θ: its nearest approach to the far (−x) wall,
   // which runs from the floor up to the band's top and ends there
-  const exitGap = (f, A) => {
+  const exitGap = (f, A) => answer('notchExit', exitGapAt, f, A);
+  const exitGapAt = (f, A) => {
     const outline = outlineOf(f);
     let g = Infinity;
     for (let th = A.entryHalf; th <= A.entryHalf + 1.6; th += 0.1 * Math.PI / 180) {

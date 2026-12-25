@@ -163,6 +163,20 @@ jobs:
             echo "::error::vendor/LICENSE-stdlib.txt is missing — a release carrying the stdlib-js maths (§338) must carry its licence"; exit 1
           fi
 
+      # §358's two boots run on the Node the Pages build uses
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # §358 — the release carries its solved answers, so a visit reads them
+      # instead of solving them. Two native boots of the payload tree; if the
+      # two watches differ in anything the tool warns and the tree ships
+      # deriving. BEFORE the stamp, because it boots the tree's own src/.
+      - name: Save the release's solved answers
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: node tools/saved-answers.mjs "$VERSION"
+
       # §28 layer 1 — version every asset URL so a browser cannot serve a
       # stale one, and emit version.json for the running app to poll. URLs
       # stay RELATIVE and carry ?v=<version>: the site is distributed as the
