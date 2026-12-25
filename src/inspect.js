@@ -165,6 +165,7 @@ export const MECH_GRAPH = {
     ['Escape cock', 'plate'],                // its leg lands on the base plate
     ['Pallet fork', 'Fork cock'],            // its own standalone cap...
     ['Fork cock', 'plate'],                  // ...whose leg lands on the base plate
+    ['Banking pins', 'plate'],               // §361: the fork's two stops, pressed into the base plate
     ['Balance cock', 'plate'],               // its leg lands on the BASE plate: the whole
                                              // balance assembly (cock, spring, balance)
                                              // comes off with the escapement, and the
@@ -794,6 +795,7 @@ const EXPECTED_PAIRS = [
   // and its staff crosses the plate's opening in air.)
   ['Escape wheel', 'Escape cock'],           // staff's upper pivot in the cock's jewel
   ['Pallet fork', 'Fork cock'],              // the fork's, in its standalone cap
+  ['Pallet fork', 'Banking pins'],           // §361: the lever's flank on its stop at either bank (escapementHandoff holds the touch, the floors row the rest)
   // ('Balance cock' ⇄ 'Three-quarter plate' is NOT expected any more: the
   // cut is re-solved around the BUILT cock (the bridge-reveal pass in
   // main.js), so the plate never touches the bridge — the cock stands on
@@ -2726,6 +2728,10 @@ export const EXPECTED_CONTACT_FLOORS = [
   // Everything else the two units own — the guard pin, the roller, the horns'
   // outsides — still owes the margin.
   { a: 'Pallet fork', b: 'Balance', min: CLEAR_MARGIN, contacts: [['balanceImpulsePin', 'forkBlank']] },
+  // §361 — the lever's flank on a banking pin is the pair's one working contact
+  // (escapementHandoff's two rows); the guard pin, the stones and the staff owe
+  // the pins the margin.
+  { a: 'Pallet fork', b: 'Banking pins', min: CLEAR_MARGIN, contacts: [['forkBlank', 'forkBankPinA'], ['forkBlank', 'forkBankPinB']] },
   // TODO 215 — the maintaining detent's WORKING contact, and nothing else: the
   // beak on the ring's cut (maintDetentHandoff's beak row owns that bite, at
   // SEAT_RELIEF). Under the EXPECTED blanket the straight click's body sat
@@ -5334,6 +5340,8 @@ export const PLATE_SEATS = [
   { unit: "Heart cam (seconds reset)", mesh: "secondsArborRod", kind: "pivot", why: "the seconds arbor, running through the plate" },
   { unit: "Reset hammer", mesh: "CylinderGeometry#4", kind: "planted", why: "the hammer's pivot post, standing on the plate" },
   { unit: "Reset hammer", mesh: "CylinderGeometry#5", kind: "planted", why: "the post's foot boss, on the plate face" },
+  { unit: "Banking pins", mesh: "forkBankPinA", kind: "planted", why: "§361: a banking pin, pressed into its hole in the plate" },
+  { unit: "Banking pins", mesh: "forkBankPinB", kind: "planted", why: "§361: the other banking pin, the same seat" },
   { unit: "Fork cock", mesh: "cockBody", kind: "fastened", why: "§359: the cock itself, one piece — its foot stands on the plate face, held by its screw (TODO 184)" },
   { unit: "Fork cock", mesh: "steadyPin", kind: "planted", why: "§359: the foot's two steady pins, pressed through the plate — they key the cock against turning" },
   { unit: "Fork cock", mesh: "screwShanks", kind: "fastened", why: "the cock screws, tapped through the plate (TODO 184)" },
@@ -7497,7 +7505,20 @@ export const ESCAPEMENT_HANDOFFS = [
     label: 'impulse pin ⇄ fork notch wall (the pin on the wall it drives or is driven by)',
     unitA: 'Balance', meshA: 'balanceImpulsePin',
     unitB: 'Pallet fork', meshB: 'forkBlank',
+    at: (pose) => !pose.startsWith('banked') && !pose.startsWith('centre'),   // the poses that are the passage's own
   },
+  // §361 — THE FORK'S TWO STOPS. With the fork lying banked the lever's flank
+  // stands ON that side's pin, and off the other's; at the line of centres it is
+  // off both. The law banks the fork at an angle, and these rows are what make
+  // that angle a place in the metal: a pin a shake out of its station reads
+  // here as a gap (the escape wheel could push the fork on) or a burial.
+  ...['A', 'B'].map((id) => ({
+    label: `banking pin ${id} ⇄ fork lever (the stop that ends the swing)`,
+    unitA: 'Banking pins', meshA: `forkBankPin${id}`,
+    unitB: 'Pallet fork', meshB: 'forkBlank',
+    at: (pose) => pose.startsWith('banked') || pose.startsWith('centre'),
+    expect: { [id === 'A' ? 'banked+' : 'banked−']: 'free', 'centre': 'free' },
+  })),
 ];
 export function escapementHandoffPoses(clock) {
   const N = clock.pinNotch;
@@ -7515,6 +7536,10 @@ export function escapementHandoffPoses(clock) {
   for (const dir of [1, -1]) {
     for (const [name, th] of stations) out.push([`${name}${dir > 0 ? '+' : '−'}`, { ...base, tau: N.tauAt(dir * th, dir), position: 'CU' }]);
   }
+  // §361 — the fork at rest on either stop, the balance out past the notch, and
+  // the fork halfway between them
+  for (const dir of [1, -1]) out.push([`banked${dir > 0 ? '+' : '−'}`, { ...base, tau: N.tauAt(dir * 2 * N.entryHalf, dir), position: 'CU' }]);
+  out.push(['centre', { ...base, tau: N.tauAt(0, 1), position: 'CU' }]);
   for (const name of ['impulse', 'run']) {
     const th = stations.find((r) => r[0] === name)[1];
     out.push([`${name} DU`, { ...base, tau: N.tauAt(th, 1), position: 'DU' }]);
@@ -7663,6 +7688,7 @@ export function checkAlarmHandoffs(clock, { tol = HANDOFF_TRACK_TOL, poses = ALA
     const row = { label: h.label, tol, waived: h.waived || null, ...(h.measure ? { measure: h.measure } : {}) };
     let bad = false;
     for (const [poseName, pose] of poses) {
+      if (h.at && !h.at(poseName)) continue;   // §361: a table may hold rows whose poses are not each other's
       clock.setPose(pose);
       clock.scene.updateMatrixWorld(true);
       if (h.measure === 'ringRecoil') {

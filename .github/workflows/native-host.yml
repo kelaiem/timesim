@@ -72,6 +72,7 @@ on:
       - 'tools/probe-338-pose-conditioning.mjs'
       - 'tools/probe-109-slow-motion.mjs'
       - 'tools/probe-auto-quality.mjs'
+      - 'tools/probe-361-banking-pins.mjs'
       - 'tools/probe-338-kernel-parity.mjs'
       - 'tools/kernel/**'
       - 'tools/kernel-build.mjs'
@@ -193,6 +194,10 @@ jobs:
       # §356 — Auto quality against modelled screens and through frame() itself; its control is the 30 fps rule it replaced
       - name: Auto quality aims for the screen's rate and gives back what buys nothing
         run: node --import ./tools/native/loader.mjs tools/probe-auto-quality.mjs
+
+      # §361 — the fork turned PAST its law, which no battery pose does; its controls move a pin out and in
+      - name: The banking pins stop the pallet fork where its law banks it
+        run: node --import ./tools/native/loader.mjs tools/probe-361-banking-pins.mjs
 
       # §344 — service-life.html draws src/service-life-data.json, which a boot GENERATES: a build whose wear record
       # moved owes a re-run, and TODO 279 is what an ungated generated file does (the gong bench's went stale unseen)

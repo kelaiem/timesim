@@ -830,4 +830,5 @@ export default {
   ["FOLDING · only azimuths move"]: "折り畳み中 · 動くのは方位角だけ",
   ["two wheels that do not mesh are touching"]: "噛み合わない二つの車が接触している",
   ["fold instead"]: "代わりに折り畳む",
+  ["Two BANKING PINS, steel posts pressed into the base plate on either side of the lever, end its swing. The draw keeps pulling a locked fork outward, and the lever's flank comes to rest on a pin at <code>FORK_BANK_DEG</code>. They stand where the lever is still a solid bar, level with the notch's floor, and are thick enough that the arriving fork bends them by less than <code>HANDOFF_TRACK_TOL</code>. The fork's angle still comes from its law, not from the push on the pin, and a check holds the two in touch."]: "二本のドテピン、すなわちレバーの両側で地板に圧入された鋼の柱が、その振りを終わらせます。引きは停止中のアンクルを外側へ引き続け、レバーの側面は <code>FORK_BANK_DEG</code> でピンに当たって止まります。ピンはレバーがまだ中実の棒である所、切り欠きの底と同じ高さに立ち、到着するアンクルによるたわみが <code>HANDOFF_TRACK_TOL</code> 未満に収まるだけの太さがあります。アンクルの角度は今もその法則から来るもので、ピンを押す力からではありません。両者が触れ合っていることは検査が確かめています。",
 };

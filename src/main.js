@@ -14134,6 +14134,121 @@ FORK_CROSSING = FORK_CROSSING_SOLVE;
 if (!(FORK_CROSSING.endHalf < PIN_FORK.liftHalf))
   console.warn(`TODO 226 step 3b: the fork crosses the shake by θ = ${(FORK_CROSSING.endHalf / DEG2RAD).toFixed(3)}°, past the let-off at ${(PIN_FORK.liftHalf / DEG2RAD).toFixed(3)}° — the wheel never drives the pin`);
 
+// §361 — THE BANKING PINS: two posts in the base plate, one each side of the
+// lever, that END the fork's swing. The law above stops the fork at ±bank
+// because leverEscapement's solve puts it there (the let-off plus the run);
+// until now nothing in the metal did. The draw keeps pulling a locked fork
+// OUTWARD, so without a stop the escape wheel would carry it on past the
+// banking: the stone ever deeper in the wheel until it jammed there, and the
+// notch turned out of the returning impulse pin's reach. These are the stop:
+// each stands where the lever's flank meets it at ±bank, so the angle the law
+// rests at is the angle the posts allow. (The law is still what poses the fork;
+// the posts are placed from it and the hand-off rows hold the two together.)
+//
+// WHERE ALONG THE LEVER: as far from the pivot as the lever is still a solid
+// bar, which is the notch's floor. The same torque is a smaller force further
+// out, and a given error in a post's place is a smaller error in the run; but
+// past the floor the lever is two horns, thin tines a stop would spring. The
+// post also keeps CLEAR_MARGIN off the turning metal in its own height, the
+// roller and the impulse pin's orbit, and moves in along the lever until it does.
+// HOW TALL: to the top of the lever's upright flank (the lapped chamfer starts
+// there), so the whole flank bears and nothing reaches up toward the balance.
+// HOW THICK: the largest of three.
+//   · STIFFNESS. The fork arrives moving, and the run is only a run if the post
+//     holds it: with the whole arrival energy E in the post as a cantilever,
+//     its tip gives √(2E/k), k = 3πE_s·r⁴/(4L³), and that may not pass
+//     HANDOFF_TRACK_TOL, the least two contacts here can be told apart by.
+//   · STRENGTH. The same energy's peak stress, σ² = 24·E_s·E/(π·r²·L), under
+//     SPRING_SIGMA_Y_PA.
+//   · THE LATHE. The bar, seat included, within TURN_LD_TARGET of its ⌀ (§233).
+// E is a CEILING, not a measurement: the fork at the speed the pin leaves it
+// with on the largest swing the balance can reach (AMPLITUDE_PEAK_DEG), the
+// train at the speed the let-off leaves it with, and the lossless escape torque
+// through the drop and the draw, all of it taken by the post and none by the
+// teeth or the pivots. NOT priced: a balance knocked past AMPLITUDE_PEAK_DEG,
+// which drives its pin into the banked horn from outside (TODO 216's knock).
+const BANKING_PINS = (() => {
+  const U = palletFork.userData, seatT = BACK_PLATE_T - CLEAR_MARGIN;   // pressed into its hole, stopping a margin short of the dial face
+  const zTop = L_FORK + U.blankHalfZ - U.blankBevel, L = zTop - PLATE_TOP;
+  const mm = UNIT_MM * 1e-3, Lm = L * mm;
+  // the arrival's energy ceiling, the worse of the two stones
+  const { bank, liftHalf, notch, d } = PIN_FORK, bank0 = PIN_FORK.bank0, h = 1e-6;
+  const A = AMPLITUDE_PEAK_DEG * DEG2RAD, W = 2 * Math.PI * F_BALANCE;
+  const psiDot = (notch.lead(liftHalf) - notch.lead(liftHalf - h)) / h * W * Math.sqrt(A * A - liftHalf * liftHalf);
+  const { I_fork, I_wheel, torque } = FORK_CROSSING;
+  const arrival = ESCAPEMENT.stones.map((st) => {
+    const G0 = Math.abs(ESCAPEMENT.deltaOnImpulseFace(st.sigma, st.sigma * (st.xE + h)).delta - st.deltaE) / h;
+    const other = ESCAPEMENT.stones.find((q) => q !== st);
+    return { fork_J: 0.5 * I_fork * psiDot * psiDot, train_J: 0.5 * I_wheel * Math.pow(G0 * psiDot, 2),
+      drive_J: torque * (ESCAPEMENT.beat + other.deltaRest - st.deltaE) };
+  }).map((q) => ({ ...q, total_J: q.fork_J + q.train_J + q.drive_J })).reduce((a, b) => (b.total_J > a.total_J ? b : a));
+  const E = arrival.total_J, give = HANDOFF_TRACK_TOL * mm;
+  const rStiff = Math.pow(8 * E * Math.pow(Lm, 3) / (3 * Math.PI * STEEL_E_PA * give * give), 0.25) / mm;
+  const rYield = Math.sqrt(24 * STEEL_E_PA * E / (Math.PI * Lm)) / SPRING_SIGMA_Y_PA / mm;
+  const rTurn = (L + seatT) / TURN_LD_TARGET / 2;
+  const r = Math.max(rStiff, rYield, rTurn);
+  // the station: fork frame, lever along −y, the staff at (0, −d) off the
+  // pivot when the fork is on the line of centres. The post on the +x flank is
+  // the one the fork meets turned by +bank.
+  const metal = U.blankMetalOutline;
+  const nearest = (x, y) => {   // the blank's nearest point, and the distance signed outward
+    let m = Infinity, at = null, inside = false;
+    for (let i = 0, j = metal.length - 1; i < metal.length; j = i++) {
+      const [ax, ay] = metal[j], [bx, by] = metal[i], ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey;
+      const t = L2 > 0 ? clamp(((x - ax) * ex + (y - ay) * ey) / L2, 0, 1) : 0;
+      const q = [ax + t * ex, ay + t * ey], dd = Math.hypot(x - q[0], y - q[1]);
+      if (dd < m) { m = dd; at = q; }
+      if ((ay > y) !== (by > y) && x < ex * (y - ay) / ey + ax) inside = !inside;
+    }
+    return { d: inside ? -m : m, at };
+  };
+  const onFlank = (y) => {   // the post's centre at fork-local y, its surface on the +x flank
+    let lo = 0, hi = d;
+    for (let k = 0; k < 80; k++) { const m = (lo + hi) / 2; if (nearest(m, y).d < r) lo = m; else hi = m; }
+    return hi;
+  };
+  const turning = Math.max(ESCAPEMENT_SEAT.roller.R, ESCAPEMENT_SEAT.pinOuter);
+  const clearAt = (y) => {   // to the turning metal, the fork banked on the post
+    const x = onFlank(y), c = Math.cos(bank), s = Math.sin(bank);
+    return Math.hypot(x * c - y * s, x * s + y * c + d) - turning - r;
+  };
+  const yBar = -ESCAPEMENT_SEAT.slot.yFloorMetal;   // the end of the solid bar: past the notch's floor the lever is two horns
+  let y = yBar;
+  if (clearAt(y) < CLEAR_MARGIN) {
+    let yIn = yBar / 2, yOut = yBar;
+    for (let k = 0; k < 80; k++) { const m = (yIn + yOut) / 2; if (clearAt(m) >= CLEAR_MARGIN) yIn = m; else yOut = m; }
+    y = yIn;
+  }
+  const x = onFlank(y), foot = nearest(x, y).at, clear = clearAt(y);
+  const k_N_per_m = 3 * Math.PI * STEEL_E_PA * Math.pow(r * mm, 4) / (4 * Math.pow(Lm, 3));
+  const posts = [1, -1].map((side) => {
+    const turn = forkBaseAngle + side * bank, c = Math.cos(turn), s = Math.sin(turn);
+    const at = ([px, py]) => ({ x: P.fork.x + side * px * c - py * s, y: P.fork.y + side * px * s + py * c });
+    const o = at([x, y]), q = at(foot);
+    return { side, x: o.x, y: o.y, face: Math.atan2(q.y - o.y, q.x - o.x) };
+  });
+  const rec = Object.freeze({ r, L, zTop, seatT, posts, local: { x, y }, clear, turning, bankRad: bank, runRad: bank - bank0,
+    arrival: Object.freeze(arrival), rStiff, rYield, rTurn, k_N_per_m,
+    give_u: Math.sqrt(2 * E / k_N_per_m) / mm, sigma_Pa: Math.sqrt(24 * STEEL_E_PA * E / (Math.PI * Lm)) / (r * mm),
+    hold_N: torque * Math.max(...ESCAPEMENT.stones.map((st) => Math.abs(st.deltaRest - ESCAPEMENT.deltaOnLockFace(st.sigma, st.sigma * (bank - h)).delta) / h)) / (Math.hypot(x, y) * mm) });
+  if (!(clear >= CLEAR_MARGIN - 1e-9)) console.warn(`§361: the banking pins stand ${clear.toFixed(4)} off the roller's circle, need ${CLEAR_MARGIN}`);
+  if (!(Math.abs(nearest(x, y).d - r) < 1e-9)) console.warn(`§361: the banked lever stands ${(nearest(x, y).d - r).toExponential(2)} off its banking pin, need contact`);
+  const g = new THREE.Group();
+  for (const p of posts) {
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L + seatT, 24), MATS.steel);
+    pin.geometry.rotateX(Math.PI / 2);
+    pin.geometry.rotateZ(p.face + Math.PI / 2);   // a facet's EDGE toward the lever, so the 24-gon touches at r and not a sagitta short
+    pin.name = p.side > 0 ? 'forkBankPinA' : 'forkBankPinB';
+    pin.position.set(p.x, p.y, zTop - (L + seatT) / 2);
+    g.add(pin);
+    BACK_PLATE_LATE_HOLES.push({ x: p.x, y: p.y, r });
+  }
+  movement.add(g);
+  registerExplode(g, PLATE_TOP, 5);
+  registerLabel('Banking pins', g);
+  return rec;
+})();
+
 // §246 tier two — THE DRIVEN BALANCE'S CONSTANTS, read off the metal and the
 // energy column, never restated. The column prices a SERVICED movement at its
 // NOMINAL corner (the corner TODO 207 designed the swing to), so the live loop
@@ -62421,6 +62536,7 @@ const UNIT_GROUPS = new Map([
   ['Escapement', new Map([
     ['Escape wheel', null], ['Pallet fork', null], ['Balance', null],
     ['Hairspring', null], ['Balance cock', null], ['Fork cock', null],
+    ['Banking pins', null],   // §361 — the fork's two stops
     ['Escape cock', null],   // §322 — the escape wheel's upper bearing is in it
   ])],
   ['Going train', new Map([
@@ -68786,6 +68902,7 @@ window.__clock = {
         return BALANCE_PHASE_TAU + (dir > 0 ? a : Math.PI - a) / (2 * Math.PI * F_BALANCE);
       } };
   },
+  get bankingPins() { return BANKING_PINS; },   // §361 — the fork's two stops: their section, station and the arrival they were sized to
   get oscillator() { return OSCILLATOR; },   // TODO 25 tier one — the weighed rate, for the inspector's report
   get equalisation() { return EQUALISATION; }, // TODO 32 — the spring law's absolute arithmetic, for the inspector's gate
   get acoustics() { return GONG_ACOUSTICS; },  // §197 — the gong's blow, modes and radiated level, off the built metal

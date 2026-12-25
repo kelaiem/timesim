@@ -4,7 +4,7 @@
 
 # The instruments
 
-472 scripts. **341 are ACCEPTANCE tests** — they decide and exit non-zero.
+473 scripts. **342 are ACCEPTANCE tests** — they decide and exit non-zero.
 **131 are REPORTS** — they print and leave the judgement to you. Choosing the wrong kind is how
 a measurement gets mistaken for a verdict.
 
@@ -308,6 +308,7 @@ when a question was asked; the summaries are what it answered.
 | `probe-358-saved-answers.mjs` | §358 | acceptance | DOES A RELEASE THAT READS ITS SAVED ANSWERS OPEN THE SAME WATCH, AND IS A WRONG ANSWER CAUGHT? — src/answer-tape.js and tools/saved-answers.mjs. ACCEPTANCE, native boots only (no browser), about a minute and a half. |
 | `probe-359-one-piece-cocks.mjs` | §359 | acceptance | §359 — ARE THE ESCAPE COCK AND THE FORK COCK EACH ONE PIECE, AND CAN EITHER TURN? Each used to be five solids standing in one another (a pivot boss, a bar, a foot boss, a leg and a pad) held to the plate by one screw, which clamps a cock and does not stop it swinging about itself. |
 | `probe-36-apply.mjs` | §36 | acceptance | §36 Apply — the acceptance, and the only place the APPLIED tree is judged. |
+| `probe-361-banking-pins.mjs` | §361 | acceptance | §361 — THE BANKING PINS STOP THE FORK — ACCEPTANCE (exits 1 on any failure). Native, one boot, under a minute. |
 | `probe-50-clutch.mjs` | §50 | report | TODO 50 — the stem clutch, measured in the movement. |
 | `probe-50-coupling.mjs` | §50 | report | Boot test-geometry.html headless and report the build log + a lift-law sanity table. |
 | `probe-51-arrest.mjs` | §51 | acceptance | TODO 51 — the winding arrest's two `expectedContacts` rows, measured and then DIAGNOSED. The gate says "min 0 at pose f"; this says which vertex of which member reaches how far into which neighbour, which is what a position-space fix needs. Prints the arrest's own solved quantities beside them so the coupling the item names (stud radius → pad arm → throw → lug clocking) is visible in one page of output. |

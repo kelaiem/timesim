@@ -854,4 +854,5 @@ export default {
   ["FOLDING · only azimuths move"]: "מקפל · רק האזימוטים זזים",
   ["two wheels that do not mesh are touching"]: "שני גלגלים שאינם משתלבים נוגעים זה בזה",
   ["fold instead"]: "קפל במקום זאת",
+  ["Two BANKING PINS, steel posts pressed into the base plate on either side of the lever, end its swing. The draw keeps pulling a locked fork outward, and the lever's flank comes to rest on a pin at <code>FORK_BANK_DEG</code>. They stand where the lever is still a solid bar, level with the notch's floor, and are thick enough that the arriving fork bends them by less than <code>HANDOFF_TRACK_TOL</code>. The fork's angle still comes from its law, not from the push on the pin, and a check holds the two in touch."]: "שני פיני הגבלה, עמודי פלדה הכבושים בלוח הבסיס משני צדי המנוף, מסיימים את תנודתו. המשיכה ממשיכה למשוך עוגן נעול החוצה, וצד המנוף נח על פין ב־<code>FORK_BANK_DEG</code>. הם עומדים במקום שבו המנוף עדיין מוט מלא, בגובה תחתית החריץ, ועבים דיים כדי שהעוגן המגיע יכופף אותם בפחות מ־<code>HANDOFF_TRACK_TOL</code>. זווית העוגן עדיין באה מן החוק שלו, לא מן הדחיפה על הפין, ובדיקה שומרת את השניים במגע.",
 };

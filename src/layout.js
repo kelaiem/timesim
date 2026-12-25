@@ -5485,7 +5485,7 @@ export function fitFreeCaseAxis(polys, opts, lo, hi, tol) { return drainFit(fitF
 // to the shape or following it — and the gong, whose wire follows the case.
 export const FORM_ACTION_GROUPS = Object.freeze([
   Object.freeze({ id: 'going', name: 'going train + escapement',
-    units: Object.freeze(['Center wheel', 'Third wheel', 'Fourth wheel', 'Escape wheel', 'Pallet fork', 'Fork cock',
+    units: Object.freeze(['Center wheel', 'Third wheel', 'Fourth wheel', 'Escape wheel', 'Pallet fork', 'Banking pins', 'Fork cock',
       'Balance', 'Balance cock', 'Hairspring', 'Heart cam (seconds reset)', 'Small seconds']),
     reason: 'drive Fusee → Center → Third → Fourth → Escape → Pallet fork → Balance → Hairspring; the cocks carry the escapement, the heart cam and the small-seconds hand ride the fourth arbor',
     anchors: Object.freeze([
