@@ -126,7 +126,9 @@ permissions:
 jobs:
   explain-i18n:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # battery.yml's cap rule: the slowest wall the series supports, times 1.66, rounded up. At 10 the slowest green runs
+    # finished with under half a minute to spare, and one on a slower runner was cancelled in the glossary links.
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
 
