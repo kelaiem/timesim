@@ -56,6 +56,7 @@ on:
       - 'tools/probe-358-saved-answers.mjs'
       - 'tools/native/**'
       - 'tools/probe-draw-batches.mjs'
+      - 'tools/probe-perlage-moire.mjs'
       - 'tools/package-lock.json'
       - '.github/workflows/boot-yield.yml'
       # the one Chromium install every browser job here calls
@@ -119,6 +120,11 @@ jobs:
       - name: Parts drawn together against parts drawn alone
         if: success() || failure()
         run: node tools/probe-draw-batches.mjs --json draw-batches.json
+
+      # §360 — the plate against itself drawn six times the size; the control is the moiré
+      - name: The perlage holds still and keeps its pearls
+        if: success() || failure()
+        run: node tools/probe-perlage-moire.mjs
 
       - name: Keep the numbers
         if: always()

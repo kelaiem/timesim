@@ -556,6 +556,14 @@ const ribbedNickel = phys({
 // tilting the normal radially about the pearl's own centre, fading with
 // radius. Same world-space construction as the ribbing (position-stable,
 // no UVs), same up-facing gate so only the movement-side face grains.
+//
+// §360 — RINGS TOO FINE TO DRAW. The rings are 0.13 u apart, under a pixel at every ordinary zoom, and a sine sampled once
+// a pixel comes back as a moiré that crawls as the camera moves. Each ring fades out as it nears half a pixel's width
+// (prlSeen: the pixel's own reach ALONG the ring's radius, so an edge between two pearls is no edge to it). What it
+// leaves is not a flat plate: unresolved rings still throw light both ways along their radius, which is what draws a
+// pearl's fans from across the room. So the faded part's tilt goes to the reflection instead, read once to each side and
+// averaged. A sine's slope squared averages half its peak's, and two readings at ± the root of that are Gauss-Chebyshev's
+// own for a sine. The lamps keep the faded normal; their shadows are the dear part, and the metal is nearly all reflection.
 const perledNickel = phys({
   color: 0xc9ccd1,
   metalness: 1.0,
@@ -589,6 +597,7 @@ const perledNickel = phys({
       .replace('#include <common>',
         '#include <common>\nvarying vec3 vPrlWorld;\nvarying vec3 vPrlNormal;\nuniform float prlPitch;\nuniform float prlRingFreq;\nuniform float prlTilt;\nuniform float prlRadius;\nuniform float prlOrder;\nuniform float prlJitter;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      vec3 prlLost = vec3(0.0);   // the view-space tilt of the rings this pixel cannot draw (§360)
       if (vPrlNormal.z > 0.7) {
         // Real perlage is stamped pearl by pearl, row by row — each pearl
         // CUTS INTO the ones laid before it. So a fragment covered by
@@ -621,11 +630,25 @@ const perledNickel = phys({
           float pr = length(pd) + 1e-4;
           // rings hold full strength across the disc, fading only at the rim
           float pedge = 1.0 - smoothstep(0.82, 1.0, pr / prlRadius);
-          float pring = sin(pr * prlRingFreq) * pedge;
-          vec3 pradV = normalize((viewMatrix * vec4(pd / pr, 0.0, 0.0)).xyz);
+          vec2 pdir = pd / pr;
+          float pstep = (abs(dot(dFdx(vPrlWorld.xy), pdir)) + abs(dot(dFdy(vPrlWorld.xy), pdir))) * prlRingFreq;
+          float prlSeen = clamp(1.0 - pstep / PI, 0.0, 1.0);   // PI of phase a pixel is two pixels a ring: the finest there is
+          float pring = sin(pr * prlRingFreq) * pedge * prlSeen;
+          vec3 pradV = normalize((viewMatrix * vec4(pdir, 0.0, 0.0)).xyz);
           normal = normalize(normal + pradV * pring * prlTilt);
+          prlLost = pradV * prlTilt * pedge * sqrt(0.5 * (1.0 - prlSeen * prlSeen));
         }
-      }`);
+      }`)
+      .replace('#include <lights_fragment_maps>', `
+      #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+        vec3 prlBefore = radiance;
+      #endif
+      #include <lights_fragment_maps>
+      #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+        if (dot(prlLost, prlLost) > 0.0) radiance = prlBefore + 0.5 * (
+          getIBLRadiance(geometryViewDir, normalize(normal + prlLost), material.roughness) +
+          getIBLRadiance(geometryViewDir, normalize(normal - prlLost), material.roughness));
+      #endif`);
   };
 }
 
