@@ -13,6 +13,7 @@ import { aesthetics, confirmAestheticsBoot, writeOverrides, clearOverrides, seri
 import { loadState, saveState, clearState, hasState } from './state.js';
 import { isSoftwareRenderer, savedView } from './boot-view.js';   // the view a boot opens in — one law, read here and by the loading screen (index.html)
 import * as BD from './balance-drive.js';
+import { createScreenRate, createAutoTier } from './auto-quality.js';   // §14 — Auto quality against the screen's own rate
 import { createSpringBlend } from './draw-spring.js';   // §109 — the hairspring between its solved shapes
 import { createDrawBatches } from './draw-batches.js';   // §355 — parts of one material drawn in one call
 import { createDrawGate } from './draw-gate.js';   // §354 — the live loop draws only a changed picture
@@ -64243,31 +64244,17 @@ function applyQualityTier(name) {
   tickBudget = t.tickBudget;
   drawGate.invalidate();   // the buffer was re-sized and the shadow maps dropped
 }
-// Auto-select walks DOWN only. The readout's EMA is the rAF interval, which
-// is vsync-floored: a machine with 10× headroom and one barely keeping up
-// both read ~16.7 ms at 60 Hz, so "fast enough to step back up" is invisible
-// from here — starting at High and stepping down until frames keep up is the
-// only honest read of this signal. The panel select overrides at any time.
-const TIER_DOWN_MS = 1000 / 30; // sustained above one 30 fps frame = missing every other 60 Hz vsync
-const TIER_HOLD_MS = 3000;      // after any change, let the EMA (~10-frame settle) and the
-                                // recompile/realloc hitch of the change itself wash out before judging again
-let tierHoldUntil = 0;          // set at boot below: startup shader compiles look like slow frames
-function autoTierUpdate(now) {
-  if (qualityMode !== 'Auto' || frameMsEma === 0 || now < tierHoldUntil) return;
-  if (frameMsEma > TIER_DOWN_MS) {
-    const next = TIER_LADDER[TIER_LADDER.indexOf(qualityTier) + 1];
-    if (next) {
-      applyQualityTier(next);
-      tierHoldUntil = now + TIER_HOLD_MS;
-    }
-  }
-}
+// Auto walks down until the frames keep up with the screen, and gives back a step that bought nothing (auto-quality.js).
+const screenRate = createScreenRate();
+const autoTier = createAutoTier(TIER_LADDER.length, screenRate, (i) => applyQualityTier(TIER_LADDER[i]));
+autoTier.reset();
+let drewLast = false;     // whether the last live frame drew
 const qualitySelect = document.getElementById('quality-select');
 function setQualityMode(mode) {
   qualityMode = QUALITY_TIERS[mode] ? mode : 'Auto';
   // Auto re-earns its way down from High rather than trusting a stale verdict.
   applyQualityTier(qualityMode === 'Auto' ? 'High' : qualityMode);
-  tierHoldUntil = performance.now() + TIER_HOLD_MS;
+  autoTier.reset();
   qualitySelect.value = qualityMode;
 }
 qualitySelect.addEventListener('change', () => setQualityMode(qualitySelect.value));
@@ -68284,8 +68271,13 @@ function frame(now) {
   // up as ONE skipped sample, not a poisoned average.
   if (frameMs < FRAME_STALL_MS) {
     frameMsEma = frameMsEma === 0 ? frameMs : frameMsEma + (frameMs - frameMsEma) * FRAME_EMA_ALPHA;
+    // A sweep holds the thread and fast-forward fills its frame on purpose: neither says anything about the drawing.
+    if (sweepHold === 0) {
+      screenRate.offer(frameMs, !drewLast);
+      if (qualityMode === 'Auto') autoTier.frame(frameMs, drewLast && !fastForward);
+    }
   }
-  autoTierUpdate(now); // §14: Auto quality steps down while frames sustained miss vsync
+  const drawnBefore = drawGate.stats.drawn;
 
   if (sweepHold === 0) {
     advanceFrame(realDt, frameMs / 1000, FF_FRAME_BUDGET_MS);   // sweep hold: geometry frozen, page alive; fast-forward is owed the frame's real wall time (§258)
@@ -68293,6 +68285,7 @@ function frame(now) {
     // only once a frame has actually been drawn under it.
     if (bootScreen) retireBootScreen();
   }
+  drewLast = drawGate.stats.drawn !== drawnBefore;
 
   // Paint the readout ~2×/s — touching the DOM every frame would itself cost
   // frames, which a frame-time readout of all things must not do.
@@ -68300,7 +68293,7 @@ function frame(now) {
   if (perfReadoutMs >= 500 && frameMsEma > 0) {
     perfReadoutMs = 0;
     document.getElementById('readout-frame').textContent =
-      `${frameMsEma.toFixed(1)} ms · ${Math.round(1000 / frameMsEma)} fps`;
+      `${frameMsEma.toFixed(1)} ms · ${Math.round(1000 / frameMsEma)}${screenRate.ms ? ` / ${Math.round(1000 / screenRate.ms)}` : ''} fps`;   // …of the screen's own
     document.getElementById('readout-ticks').textContent = String(ticksThisFrame);
     document.getElementById('readout-tier').textContent = t(qualityTier);
   }
@@ -69270,7 +69263,7 @@ window.__clock = {
   // claim can be checked from automation instead of by eye.
   get frameMs() { return frameMsEma; },
   get ticksPerFrame() { return ticksThisFrame; },
-  get quality() { return { mode: qualityMode, tier: qualityTier }; },
+  get quality() { return { mode: qualityMode, tier: qualityTier, screenMs: screenRate.ms }; },
   setQualityMode(m) { setQualityMode(m); },
   movement,
   // Alarm introspection (§24): the disc's actual detented angle and the set
@@ -69579,4 +69572,14 @@ installUsage({
 });
 
 __buildWarnEnd = __bootWarns.length;   // §338: the build ends here, the live loop starts on the next line
-requestAnimationFrame(frame);
+// §14 — the screen's rate, listened for before the first picture, when nothing drawn can hide it: six refreshes, a tenth
+// of a second at 60 Hz. A page that cannot give five that agree in twice that is not waited for; idle frames say later.
+{
+  let last = 0, n = 0;
+  const listen = (now) => {
+    if (last > 0) screenRate.offer(now - last, true);
+    last = now;
+    if (screenRate.ms > 0 || ++n > 12) { autoTier.reset(); lastNow = now; requestAnimationFrame(frame); } else requestAnimationFrame(listen);
+  };
+  requestAnimationFrame(listen);
+}
