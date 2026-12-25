@@ -59,7 +59,7 @@ const baseOf = (j) => { const p = new URLSearchParams(j.query); p.delete(j.row.p
 const dbl = EXPERIMENTAL_SPECS.find((r) => r.id === 'double-barrel');
 const controls = [
   { name: 'C1', row: dbl, query: 'barrels=2' },
-  { name: 'C2', row: dbl, query: new URLSearchParams(Object.entries(dbl.requires[2]).filter(([k, v]) => v !== null && k !== 'vph').concat([['barrels', '2'], ['vph', '21600']])).toString() },
+  { name: 'C2', row: dbl, query: new URLSearchParams(Object.entries(dbl.requires[36000]).filter(([k, v]) => v !== null && k !== 'vph').concat([['barrels', '2'], ['vph', '21600']])).toString() },
 ];
 
 // three boots at a time: each is one main thread, and the container's cores are few

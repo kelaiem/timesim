@@ -12,8 +12,9 @@
 //             never from the main menus; a feature moves out of this group when it is public
 //   param     the URL key it sets (a key of src/spec-fields.js' SPEC_FIELDS, never a field name)
 //   options   [value, label, vph?]; the value '' is the build without the feature (the key absent from the URL), and a
-//             third entry is the beat rate a pick builds, which the panel prints after the label in the reader's digits (a
-//             running build prints its own beat there, since the feature may stand at others)
+//             third entry is the beat rate the option builds, which the panel prints after the label in the reader's digits
+//   paramValue  optional: what every option but the off one sets `param` to, for a feature whose options differ only in the
+//             other keys they set (the double barrel's beats); without it the option's value is the key's value
 //   requires  per option value, the OTHER URL keys that value needs to be built rather than refused: a string sets the key,
 //             null removes it. They are the refusal conditions SPEC states in layout.js, written as the URL that satisfies
 //             them; `probe-experimental-specs.mjs` boots each option with its requirements applied and holds that it is
@@ -28,10 +29,9 @@
 
 // THE RULE FOR A ROW (the owner's pick, 2026-11-20): a feature is offered here only where at least one of its builds is
 // CLEAN, booting with no warning, and its requirements are that build. Measured on native boots at this tree:
-//   double barrel  alarm=0&barrels=2&vph=36000, the watch it was solved for, is what a pick builds (it boots with one
-//                  warning until TODO 320 re-sites the maintaining detent). It also builds at 14,400 and 18,000, each on
-//                  a balance solved for its doubled drive (layout.js RATE_TABLE's `parallel` rows, §351), and is refused
-//                  at every other beat
+//   double barrel  alarm=0&barrels=2 at 14,400, 18,000 and 36,000, an option each, on a balance solved for its doubled
+//                  drive (layout.js RATE_TABLE's `parallel` rows, §351), and refused at every other beat. Each boots with
+//                  one warning until TODO 320 re-sites the maintaining detent
 //   pillars        frame=pillars boots silent (a battery point, swept)
 //   stop iron      arrest=stop-iron boots silent (a battery point, swept)
 //   sliding hands  hands=slide&case=fitted&alarm=0 boots silent; with the alarm the fitted case carries its own three
@@ -50,12 +50,19 @@ export const EXPERIMENTAL_SPECS = Object.freeze([
     id: 'double-barrel', cleanAt: 'barrels=2&vph=36000&alarm=0', param: 'barrels', tier: 'incubating',
     label: 'Double barrel',
     help: 'A second mainspring barrel beside the first, geared to it, for about twice the power: enough to drive the fastest beat',
-    options: Object.freeze([['', 'Off'], ['2', 'On', 36000]]),
-    requires: Object.freeze({ 2: DOUBLE_BARREL_NEEDS }),
+    paramValue: '2',
+    // one option per beat with a balance solved for the doubled drive (layout.js RATE_TABLE's `parallel` rows, §351), the
+    // option's value being that beat; 14,400 is the default beat, so its key is left off the URL
+    options: Object.freeze([['', 'Off'], ['14400', 'On', 14400], ['18000', 'On', 18000], ['36000', 'On', 36000]]),
+    requires: Object.freeze({
+      14400: Object.freeze({ ...DOUBLE_BARREL_NEEDS, vph: null }),
+      18000: Object.freeze({ ...DOUBLE_BARREL_NEEDS, vph: '18000' }),
+      36000: DOUBLE_BARREL_NEEDS,
+    }),
     // Off returns the beat to the default too, but only from 36,000, which the one barrel cannot drive; 14,400 and 18,000
     // are built on one barrel, so they stay.
     off: (s) => (s && String(s.vph) !== DOUBLE_BARREL_NEEDS.vph ? {} : { vph: null }),
-    current: (s) => (s.barrels === 2 ? '2' : ''),
+    current: (s) => (s.barrels === 2 ? String(s.vph) : ''),
     note: 'Builds only with the alarm off, a round case and the 30 h reserve, so it sets those too',
   }),
   Object.freeze({
@@ -103,7 +110,7 @@ export function experimentalSearch(search, row, value, spec = null) {
   };
   if (value === '') { put(row.param, null); for (const [k, v] of Object.entries(row.off?.(spec) ?? {})) put(k, v); }
   else {
-    put(row.param, value);
+    put(row.param, row.paramValue ?? value);
     const when = row.requiresWhen && spec ? row.requiresWhen(spec) : null;
     const needs = when ?? row.requires[value] ?? {};
     for (const [k, v] of Object.entries(needs)) put(k, v);
