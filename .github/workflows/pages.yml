@@ -195,6 +195,9 @@ jobs:
             name=$1; ref=$2; version=$3; dest=$4
             echo "--- $name  <-  $ref  ($version)"
             sh tools/payload.sh "$ref" "$dest"
+            # §358 — the tree's solved answers, read instead of solved at open; two native boots, about a minute a
+            # tree, and any doubt ships the tree deriving (the tool warns and exits 0). Before the stamp: it boots src/.
+            node tools/saved-answers.mjs "$dest"
             node tools/build-pages.mjs "$dest" "$version" "$name"
           }
           rm -rf _site

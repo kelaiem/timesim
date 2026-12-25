@@ -1924,6 +1924,12 @@ and `balanceDriveModel` hands an instrument the very constants the loop steps wi
   `bisectSure`** (`src/bisect-sure.js`, §357): the same midpoints and the same
   last bit as the plain loop, with the settled ones not evaluated. A function
   that is not monotone keeps its plain loop.
+  **A search whose answer is plain data may go through `answer`**
+  (`src/answer-tape.js`, §358): this tree always derives it, and a RELEASE
+  reads it from a record `tools/saved-answers.mjs` wrote and proved by booting
+  both ways. A solve with a second output (a `let` it lowers, a count it
+  bumps) returns that with its answer, or a release loses it. Never commit a
+  filled `src/saved-answers.js`.
   **A seam must be in an ASYNC CONTEXT and at a STATEMENT HEAD.** The module
   body and top-level bare blocks already are; an IIFE has to become
   `await (async () => {…})()`, which six of them did. `await` mid-expression is

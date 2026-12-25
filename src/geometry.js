@@ -2,6 +2,7 @@
 // Every builder returns a THREE.Group (or Mesh) built lying in the XY plane,
 // centered at the origin, rotating about local +Z. userData.r = pitch/functional
 // radius where meaningful. Real tooth profiles via Shape/ExtrudeGeometry.
+import { answer, answerFor, answerSteps } from './answer-tape.js';   // §358
 import * as THREE from 'three';
 import { MATS, CRYSTAL_GLASS, SAPPHIRE_IOR, DIAL_GLASS, XRAY_CLEAR, CASE_POLISH_ATTR, ALLOY_COLORS, STEEL_FINISH } from './materials.js';
 import { aesthetics } from './aesthetics.js';
@@ -555,7 +556,7 @@ const cyPairSolve = (m, Na, Nb) => {
   const key = `${m}|${Na}|${Nb}`;
   const hit = cyPairCache.get(key);
   if (hit !== undefined) return hit;
-  const out = cyPairSolveUncached(m, Na, Nb);
+  const out = answerFor('gearPair', key, () => cyPairSolveUncached(m, Na, Nb));
   cyPairCache.set(key, out);
   return out;
 };
@@ -4470,8 +4471,10 @@ export function* genevaCrossOutlineSteps({ spec, blankAt = 0 }) {
       const t = terms(x, y);
       return Math.min(t.rim, t.bore, t.hollow, t.slot);
     };
-    const loops = yield* traceFieldSteps(f, spec.b + 0.05, 0.01);
-    loops.sort((p, q) => Math.abs(polyArea(q)) - Math.abs(polyArea(p)));
+    const loops = yield* answerSteps('genevaCross', function* () {
+      const traced = yield* traceFieldSteps(f, spec.b + 0.05, 0.01);
+      return traced.sort((p, q) => Math.abs(polyArea(q)) - Math.abs(polyArea(p)));
+    });
     bySpec.set(blankAt, loops);
   }
   return bySpec.get(blankAt);
@@ -4577,7 +4580,6 @@ export function makeGenevaFinger(opts) { return drainSteps(makeGenevaFingerSteps
 export function* makeGenevaFingerSteps({ spec, thickness, boreR, hubR, crankT, side = 1, blankAt = 0, material }) {
   const { a, d, beta, lockR, pinR, slotInner, hollowR } = spec;
   const SEG = 1440;
-  const env = new Array(SEG).fill(lockR);        // finger-local max radius, per bin
   // TWO CLEARANCES, both already the spec's. The disc's locking arc rides in a
   // hollow, which the spec cuts at lockR + margin/2 — that pair is the SEAT,
   // declared and measured as one (INTRA_UNIT_CONTACTS), and its running room
@@ -4594,6 +4596,8 @@ export function* makeGenevaFingerSteps({ spec, thickness, boreR, hubR, crankT, s
   const terms = genevaCrossTerms(spec, blankAt);
   const loops = yield* genevaCrossOutlineSteps({ spec, blankAt });
   yield;
+  const env = yield* answerSteps('genevaFinger', function* () {
+  const env = new Array(SEG).fill(lockR);        // finger-local max radius, per bin
   const ON = 1e-3;                                // the trace's own accuracy is ~1e-4; this is an order above it
   const pts0 = loops[0].map(([x, y]) => {
     const t = terms(x, y);
@@ -4697,6 +4701,8 @@ export function* makeGenevaFingerSteps({ spec, thickness, boreR, hubR, crankT, s
       }
     }
   }
+  return env;
+  });
   const pts = [];
   for (let i = 0; i < SEG; i++) {
     const ang = (i / SEG) * Math.PI * 2;
@@ -6537,7 +6543,8 @@ export function* mainspringFramesSteps({ innerR, outerR, coils, ribbonR, sweep, 
     return pts;
   };
   const devLen = arcLen(A_free, 1);
-  const solveK = (A) => {
+  const solveK = (A) => answer('ribbonK', solveKAt, A);
+  const solveKAt = (A) => {
     // [0.02, RIBBON_K_MAX] brackets the whole family; L(k) is monotone falling
     const [lo, hi] = bisectSure({ f: (k) => arcLen(A, k), dir: -1, target: devLen, goLo: (L) => L > devLen,
       lo: 0.02, hi: RIBBON_K_MAX, n: 44, tol: 1e-12 * devLen });
