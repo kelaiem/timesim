@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// §14 — does Auto quality aim for the screen's own rate, and give back what buys nothing?
+// §356 — does Auto quality aim for the screen's own rate, and give back what buys nothing?
 //
 //   node --import ./tools/native/loader.mjs tools/probe-auto-quality.mjs
 //
@@ -8,7 +8,9 @@
 //      movement held to half the rate does not hide it; a slower screen is believed within a second of idling.
 //   2. THE LADDER, against modelled machines (a screen's refresh and what each tier costs, drawn on the refresh or
 //      averaging out): the tier it ends on, that it ends, and that it never leaves 60 fps by dropping the shadows.
-//      CONTROL: the rule this replaced (step down only under 30 fps) must leave the 120 Hz case at 60.
+//      A sweep of graphics speeds at 60 and 120 Hz: none settles under 60 fps where a lighter tier would have reached it.
+//      CONTROL: the rule this replaced (step down only under 30 fps) must leave the 120 Hz case at 60,
+//      and machines of the sweep under it.
 //   3. THE PAGE, through frame() itself: the listening before the first picture finds the rate, a movement at half of
 //      it is stepped down and handed back, idle and fast-forward frames are not judged, a pinned tier never moves.
 import { installHost } from './native/host.mjs';
@@ -77,6 +79,20 @@ for (const [name, m, want, moves] of CASES) {
 {
   const old = machine({ hz: 120, cost: flat(10, 7, 4), rule: 1000 / 30 });
   ok(old.tier === 'High' && old.fps < 65, `control: the old rule leaves the 120 Hz screen at ${old.fps.toFixed(0)} fps on ${old.tier}`);
+  // Balanced draws about 0.6 of High's pixels at a pixel ratio of 2 and a quarter of its shadow texels; Low a quarter of
+  // the pixels and no shadows. Between "all of it is pixels" and "half of it is not", which is a guess about the machine.
+  const stuck = (rule) => {
+    const bad = []; let n = 0;
+    for (const hz of [60, 120]) for (const fixed of [0, 0.25, 0.5]) for (let c = 8; c <= 60; c += 1) {
+      const cost = [1, 0.56, 0.25].map((k) => c * (fixed + (1 - fixed) * k)), r = machine({ hz, cost: flat(...cost), seconds: 30, rule }); n++;
+      const reach = Math.min(...cost.map((x) => Math.ceil(x * hz / 1000 - 1e-9) * 1000 / hz));
+      if (r.fps < 55 && reach <= SMOOTH_MS * 1.01) bad.push(`${hz} Hz ${c} ms: ${r.fps.toFixed(0)} fps on ${r.tier}`);
+    }
+    return { bad, n };
+  };
+  const now2 = stuck(null), was = stuck(1000 / 30);
+  ok(now2.bad.length === 0, `sweep: ${now2.bad.length} of ${now2.n} machines settle under 60 fps where a lighter tier would reach it${now2.bad.length ? ` (${now2.bad[0]})` : ''}`);
+  ok(was.bad.length > 0, `control: the old rule leaves ${was.bad.length} of them there (${was.bad[0]})`);
   ok(MISS < 1.25 && near(SMOOTH_MS, 1000 / 60), 'ladder: 60 on a 75 Hz screen counts as missing it');
 }
 

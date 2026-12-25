@@ -1,4 +1,4 @@
-// Auto quality (BUILT §14): the lightest load that keeps up with the SCREEN, and no lighter than that buys anything.
+// Auto quality (BUILT §356; the tiers are §14's): the lightest load that keeps up with the SCREEN, and no lighter than that buys anything.
 //
 // Two things stand in the way of reading that off a clock. The browser never says what the screen's rate is, and the
 // time between frames only comes in whole refreshes: a movement held to 60 on a 120 Hz screen reads 16.7 ms exactly as

@@ -13,7 +13,7 @@ import { aesthetics, confirmAestheticsBoot, writeOverrides, clearOverrides, seri
 import { loadState, saveState, clearState, hasState } from './state.js';
 import { isSoftwareRenderer, savedView } from './boot-view.js';   // the view a boot opens in — one law, read here and by the loading screen (index.html)
 import * as BD from './balance-drive.js';
-import { createScreenRate, createAutoTier } from './auto-quality.js';   // §14 — Auto quality against the screen's own rate
+import { createScreenRate, createAutoTier } from './auto-quality.js';   // §356 — Auto quality against the screen's own rate
 import { createSpringBlend } from './draw-spring.js';   // §109 — the hairspring between its solved shapes
 import { createDrawBatches } from './draw-batches.js';   // §355 — parts of one material drawn in one call
 import { createDrawGate } from './draw-gate.js';   // §354 — the live loop draws only a changed picture
@@ -69572,7 +69572,7 @@ installUsage({
 });
 
 __buildWarnEnd = __bootWarns.length;   // §338: the build ends here, the live loop starts on the next line
-// §14 — the screen's rate, listened for before the first picture, when nothing drawn can hide it: six refreshes, a tenth
+// §356 — the screen's rate, listened for before the first picture, when nothing drawn can hide it: six refreshes, a tenth
 // of a second at 60 Hz. A page that cannot give five that agree in twice that is not waited for; idle frames say later.
 {
   let last = 0, n = 0;

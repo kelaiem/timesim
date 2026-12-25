@@ -190,7 +190,7 @@ jobs:
       - name: Slow motion moves on every frame, and auto-save is a wall-clock rate
         run: node --import ./tools/native/loader.mjs tools/probe-109-slow-motion.mjs
 
-      # §14 — Auto quality against modelled screens and through frame() itself; its control is the 30 fps rule it replaced
+      # §356 — Auto quality against modelled screens and through frame() itself; its control is the 30 fps rule it replaced
       - name: Auto quality aims for the screen's rate and gives back what buys nothing
         run: node --import ./tools/native/loader.mjs tools/probe-auto-quality.mjs
 

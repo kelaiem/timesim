@@ -350,7 +350,7 @@ when a question was asked; the summaries are what it answered.
 | `probe-alarm-under-plate.mjs` |  | report | Can the alarm striking module be LOWERED UNDER the three-quarter plate? |
 | `probe-alarm-volume.mjs` |  | acceptance | THE VOLUME-ADJUSTABLE ALARM'S LINE SPEC (BUILT §320) — acceptance, pure Node, a second. |
 | `probe-alarmr-handle.mjs` |  | acceptance | THE ALARM CORNER'S RADIUS — is a spec'd value one the movement can build? |
-| `probe-auto-quality.mjs` |  | acceptance | §14 — does Auto quality aim for the screen's own rate, and give back what buys nothing? |
+| `probe-auto-quality.mjs` |  | acceptance | §356 — does Auto quality aim for the screen's own rate, and give back what buys nothing? |
 | `probe-back-envelope.mjs` |  | acceptance | WHAT STANDS ABOVE THE THREE-QUARTER PLATE — the back envelope, per member and per station, SWEPT over the pose net. |
 | `probe-bearing-candidates.mjs` |  | report | TODO 109 step 1 — WHO HOLDS THESE PARTS? The scan that has to run before a single `userData.bearings` line is written. |
 | `probe-bevel-corner-index.mjs` |  | acceptance | WHERE IS EACH MEMBER OF A BEVEL CORNER'S TOOTH, RELATIVE TO THE PAIR'S LINE OF CONTACT? ACCEPTANCE, and the instrument TODO 139 needed after three hypotheses about the same 0.13 of a pitch were each refuted by measurement. |
