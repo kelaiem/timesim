@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { MATS, CRYSTAL_GLASS, SAPPHIRE_IOR, DIAL_GLASS, XRAY_CLEAR, CASE_POLISH_ATTR, ALLOY_COLORS, STEEL_FINISH } from './materials.js';
 import { aesthetics } from './aesthetics.js';
 import { tongsAt } from './slide-cam.js';
+import { bisectSure } from './bisect-sure.js';
 import { freeCoilLength, ribbonFrameLength, RIBBON_K_MAX, barrelDims, solveRibbon, barrelArborR } from './ribbon-solve.js';   // TODO 291 / §339: the ribbon's laws, pure, so a line spec can call the build's own solve in Node
 export { freeCoilLength, ribbonFrameLength, RIBBON_K_MAX, barrelDims, solveRibbon, barrelArborR };
 import { STOCK_MIN_U, CLEAR_MARGIN, PIVOT_BORE_CLEAR, SLENDER_TARGET, FORK_BEVEL_FRAC, UNIT_MM,
@@ -440,13 +441,19 @@ const cyEpi = (R, rho, psi) => {
   const y = (R + rho) * Math.sin(psi) - rho * Math.sin(k * psi);
   return [x, y, Math.hypot(x, y) - R, Math.atan2(y, x)];
 };
+// its height alone (the bisection below asks nothing else): cyEpi's own [2]
+const cyEpiH = (R, rho, psi) => {
+  const k = (R + rho) / rho;
+  const x = (R + rho) * Math.cos(psi) - rho * Math.cos(k * psi);
+  const y = (R + rho) * Math.sin(psi) - rho * Math.sin(k * psi);
+  return Math.hypot(x, y) - R;
+};
 const cyPsiAtH = (R, rho, h) => {
   if (h <= 0) return 0;
-  let lo = 0, hi = (Math.PI * rho) / (R + rho);
-  for (let i = 0; i < 60; i++) {
-    const mid = (lo + hi) / 2;
-    if (cyEpi(R, rho, mid)[2] < h) lo = mid; else hi = mid;
-  }
+  // the estimate is the law of cosines on the rolling circle (cyContactAngle's);
+  // the answer is still the bisection's own midpoint (src/bisect-sure.js)
+  const [lo, hi] = bisectSure({ f: (psi) => cyEpiH(R, rho, psi), dir: 1, target: h, goLo: (v) => v < h,
+    lo: 0, hi: (Math.PI * rho) / (R + rho), n: 60, tol: 1e-13 * (R + 2 * rho), guess: (rho / R) * cyContactAngle(R, rho, h) });
   return (lo + hi) / 2;
 };
 const cyRetreat = (R, rho, h) => cyEpi(R, rho, cyPsiAtH(R, rho, h))[3];
@@ -523,12 +530,8 @@ const cyPairSolveUncached = (m, Na, Nb) => {
     const Rp = (m * N) / 2, rho = (m * mate) / 4;
     const halfThick = ((Math.PI * m) / 2 - cyBacklash(m) / 2) / 2 / Rp;
     // pointed-tip cap, less the land a 2ε round needs
-    let lo = 0, hi = 2 * rho;
-    for (let i = 0; i < 60; i++) {
-      const mid = (lo + hi) / 2;
-      const land = halfThick - cyRetreat(Rp, rho, mid) - (2 * cyEps(m)) / (Rp + mid);
-      if (land > 0) lo = mid; else hi = mid;
-    }
+    const [lo, hi] = bisectSure({ f: (mid) => halfThick - cyRetreat(Rp, rho, mid) - (2 * cyEps(m)) / (Rp + mid),
+      dir: -1, target: 0, goLo: (land) => land > 0, lo: 0, hi: 2 * rho, n: 60, tol: 1e-12 });
     return { N, Rp, rho, hCap: (lo + hi) / 2, h: Math.min(cyHFloor(m), (lo + hi) / 2) };
   };
   const A = mk(Na, Nb), B = mk(Nb, Na);
@@ -6535,11 +6538,9 @@ export function* mainspringFramesSteps({ innerR, outerR, coils, ribbonR, sweep, 
   };
   const devLen = arcLen(A_free, 1);
   const solveK = (A) => {
-    let lo = 0.02, hi = RIBBON_K_MAX;     // brackets the whole family; L(k) is monotone falling
-    for (let i = 0; i < 44; i++) {
-      const m = (lo + hi) / 2;
-      if (arcLen(A, m) > devLen) lo = m; else hi = m;
-    }
+    // [0.02, RIBBON_K_MAX] brackets the whole family; L(k) is monotone falling
+    const [lo, hi] = bisectSure({ f: (k) => arcLen(A, k), dir: -1, target: devLen, goLo: (L) => L > devLen,
+      lo: 0.02, hi: RIBBON_K_MAX, n: 44, tol: 1e-12 * devLen });
     return (lo + hi) / 2;
   };
   // SEGMENTATION is a property of the metal, not of the wind state: the

@@ -51,6 +51,7 @@ on:
       - 'tools/boot-progress.mjs'
       - 'tools/probe-267-boot-progress.mjs'
       - 'tools/probe-draw-gate.mjs'
+      - 'tools/probe-357-bisect-sure.mjs'
       - 'tools/probe-draw-batches.mjs'
       - 'tools/package-lock.json'
       - '.github/workflows/boot-yield.yml'
@@ -81,6 +82,10 @@ jobs:
 
       - name: The boot bar's table describes main.js's seams
         run: node tools/boot-progress.mjs --check
+
+      # §357 — the build's bisections skip settled midpoints; pure Node, seconds
+      - name: The short bisection returns the long one's answer, bit for bit
+        run: node tools/probe-357-bisect-sure.mjs
 
       - name: Install pinned Playwright
         working-directory: tools

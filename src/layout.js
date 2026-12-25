@@ -168,6 +168,7 @@ const RATE_TABLE = {
       // escape step is the clean one NEAREST the design, −42°, and the balance keeps its designed target.
       escapeStepDeg: -42 } },   // 7/140 = 1/20
 };
+import { bisectSure } from './bisect-sure.js';
 import { SPEC_FIELDS } from './spec-fields.js';   // §351 landing 0 — the one spec schema: each key's kind, where it is offered, its accepted values
 export const DEFAULT_VPH = 14400;   // §343 landing 3 — the chronometer's beat is the shipped watch (the owner's call)
 // The row a rate's balance reads: its own, or the shipped movement's.
@@ -3640,11 +3641,8 @@ export function slLeverTiltAt(pull) {
 }
 function slLeverTiltSolve(pull) {
   const want = -CROWN_PULL_DIST / 2 + pull * CROWN_PULL_DIST - SL_PIN_SUPPORT;
-  let lo = -SL_TILT - 0.3, hi = SL_TILT + 0.3;
-  for (let k = 0; k < 64; k++) {
-    const m = (lo + hi) / 2;
-    if (slPinSupport(m, -1).s > want) hi = m; else lo = m;
-  }
+  const [lo, hi] = bisectSure({ f: (m) => slPinSupport(m, -1).s, dir: 1, target: want, goLo: (s) => !(s > want),
+    lo: -SL_TILT - 0.3, hi: SL_TILT + 0.3, n: 64, tol: 1e-13 });
   return (lo + hi) / 2;
 }
 // Over the stroke: the pin's widest extent along the stem (what the groove's

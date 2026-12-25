@@ -415,10 +415,19 @@ function releaseBuildInputGuard() {
   if (buildSwallowedResize) window.dispatchEvent(new Event('resize'));
 }
 
+// Math.min(d, Math.hypot(x, y)), asked without the root where a leg alone settles
+// it: the installed hypot is the larger leg times √(1 + r²), never under that leg.
+function minHypot(d, x, y) {
+  const a = Math.abs(x), b = Math.abs(y);
+  if ((a >= d && b === b) || (b >= d && a === a)) return d;
+  return Math.min(d, Math.hypot(x, y));
+}
 function lerp(a, b, t) { return a + (b - a) * t; }
 function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
 function smoothstep(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
-function wrapPi(a) { a = (a + Math.PI) % (2 * Math.PI); return (a < 0 ? a + 2 * Math.PI : a) - Math.PI; }
+// (fmod is the slow part and does nothing to an angle already within a turn: one
+// in [0, 2π) is returned as it stands, so the first line is the second's own answer)
+function wrapPi(a) { a += Math.PI; if (a >= 0 && a < 2 * Math.PI) return a - Math.PI; a = a % (2 * Math.PI); return (a < 0 ? a + 2 * Math.PI : a) - Math.PI; }
 
 // (Kinematic constants F_BALANCE … IMPULSE_WIDTH are imported from layout.js.
 // FORK_BANK_DEG remains DERIVED further down — after the
@@ -6199,13 +6208,20 @@ const heartFreeAngleAt = (d) => {
   // same t), so every q, and so every argmin, is the one the per-call scan read.
   const SD_N = 180, sdT = new Float64Array(SD_N), sdX = new Float64Array(SD_N), sdY = new Float64Array(SD_N);
   for (let i = 0; i < SD_N; i++) { const t = (i / 180) * 2 * Math.PI, r = heartRadiusAt(t); sdT[i] = t; sdX[i] = r * Math.cos(t); sdY[i] = r * Math.sin(t); }
-  const heartSD = (x, y) => {
+  // A query whose answer cannot come under `floor` is Infinity instead: outside the
+  // outline, the nearest outline point is within half a scan step of a scan point,
+  // so the distance is at least the scan's own less that arc (SD_SAG, the curve's
+  // greatest speed over half a step, doubled). The minimum taken below is the same.
+  const SD_SAG = 2 * Math.hypot(HEART_R, (HEART_R - HEART_R_MIN) / 2) * (Math.PI / SD_N);
+  const heartSD = (x, y, floor) => {
     const d2 = (t) => { const r = heartRadiusAt(t); const dx = r * Math.cos(t) - x, dy = r * Math.sin(t) - y; return dx * dx + dy * dy; };
     let m = Infinity, best = 0;
     for (let i = 0; i < SD_N; i++) { const dx = sdX[i] - x, dy = sdY[i] - y; const q = dx * dx + dy * dy; if (q < m) { m = q; best = sdT[i]; } }
+    const sgn = Math.hypot(x, y) < heartRadiusAt(Math.atan2(y, x)) ? -1 : 1;
+    if (sgn > 0 && Math.sqrt(m) - SD_SAG - HEART_BEVEL > floor) return Infinity;
     let lo = best - Math.PI / 90, hi = best + Math.PI / 90;
     for (let it = 0; it < 30; it++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (d2(a) < d2(b)) hi = b; else lo = a; }
-    return (Math.hypot(x, y) < heartRadiusAt(Math.atan2(y, x)) ? -1 : 1) * Math.sqrt(d2((lo + hi) / 2)) - HEART_BEVEL;
+    return sgn * Math.sqrt(d2((lo + hi) / 2)) - HEART_BEVEL;
   };
   let worst = Infinity, at = null;
   for (let i = 0; i <= 48; i++) {
@@ -6225,7 +6241,7 @@ const heartFreeAngleAt = (d) => {
       const notch = psi - free + (2 * free * j) / 60;      // the heart's notch azimuth, over the reachable band
       for (const [rho, az] of near) {
         const t = az - notch;
-        const v = heartSD(rho * Math.cos(t), rho * Math.sin(t));
+        const v = heartSD(rho * Math.cos(t), rho * Math.sin(t), worst);
         if (v < worst) { worst = v; at = { i, j }; }
       }
     }
@@ -15884,10 +15900,10 @@ const maintClickCut = (N) => {
       return { ax: a[0], ay: a[1], bx: b[0], by: b[1], a0: Math.atan2(a[1], a[0]),
         da: wrapPi(Math.atan2(b[1], b[0]) - Math.atan2(a[1], a[0])), mid: Math.atan2(a[1] + b[1], a[0] + b[0]) };
     });
-    const segD = (x, y, ax, ay, bx, by) => {
+    const segMin = (d, x, y, ax, ay, bx, by) => {      // the lesser of d and the distance to the edge
       const dx = bx - ax, dy = by - ay;
       const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1);
-      return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+      return minHypot(d, x - ax - t * dx, y - ay - t * dy);
     };
     // The edges that can pass the window test below, by azimuth bin. The test
     // keeps an edge whose midpoint is within 2·pitchR of the sample; a sample
@@ -15909,7 +15925,7 @@ const maintClickCut = (N) => {
       const bin = Math.min(RING_NB - 1, Math.max(0, Math.floor((az + Math.PI) / RING_BW)));
       for (const e of ringCand[bin] ?? E) {            // a NaN sample has no bin: every edge, as before
         if (Math.abs(wrapPi(e.mid - az)) > 2 * pitchR) continue;
-        d = Math.min(d, segD(x, y, e.ax, e.ay, e.bx, e.by));
+        d = segMin(d, x, y, e.ax, e.ay, e.bx, e.by);
         if (rb === null) {
           const s = wrapPi(az - e.a0) / e.da;
           if (s >= 0 && s <= 1) {
@@ -15938,7 +15954,7 @@ const maintClickCut = (N) => {
       for (let i = 0; i < B.length; i++) {
         const a = B[i], b = B[(i + 1) % B.length];
         if (Math.sign(area2) * ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)) < 0) inside = false;
-        d = Math.min(d, segD(x, y, a.x, a.y, b.x, b.y));
+        d = segMin(d, x, y, a.x, a.y, b.x, b.y);
       }
       return inside ? -d : d;
     };
@@ -21590,7 +21606,7 @@ arrest47: {   // labelled: §329 landing 4's stop-work branch leaves it before �
         const [xi, yi] = starPts[i], [xj, yj] = starPts[j];
         if ((yi > v) !== (yj > v) && u < ((xj - xi) * (v - yi)) / (yj - yi) + xi) inside = !inside;
         const ex = xi - xj, ey = yi - yj, L = ex * ex + ey * ey || 1e-12, tt = clamp(((u - xj) * ex + (v - yj) * ey) / L, 0, 1);
-        d = Math.min(d, Math.hypot(u - xj - tt * ex, v - yj - tt * ey));
+        d = minHypot(d, u - xj - tt * ex, v - yj - tt * ey);
       }
       return inside ? -d : d;
     };
