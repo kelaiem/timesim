@@ -8029,19 +8029,15 @@ export function makeCock({ length, width, thickness = width * 0.5, studHole = nu
 }
 
 // ---------------------------------------------------------------------------
-// Combined PALLET-AND-ESCAPE BRIDGE — a separate cock spanning the escape
-// wheel and pallet fork, standing on LEGS all the way down to the base plate
-// (not on the three-quarter plate above it), so the whole escapement is one
-// assembly that can be fitted, adjusted and lifted on its own, reached
-// through the window cut in the three-quarter plate.
+// A cock's NODES: the turned members of a cock whose arms its caller cuts — a
+// bored pivot boss, or a foot boss on its leg, pad and screw. Since §359 the
+// fusee cock is the one caller (its arms are cut to its load's taper in
+// main.js); the escape and fork cocks, which this used to build whole out of
+// overlapping discs, bars and lathes, are each ONE piece from makeLegCock.
 //
-// `chain` is an ordered list of {x, y, r, foot} in bridge-local XY: the slab
-// is the union of a disc at every link and a bar between consecutive links,
-// which is how a real bridge is shaped (bosses joined by waisted arms) and
-// what lets the caller SOLVE the leg positions against everything underneath
-// instead of drawing a shape and hoping. Links marked foot:true get a leg
-// dropping `footDrop` to the base plate, a spread foot pad at the bottom and
-// a screw head on top. Slab is centred on local z = 0.
+// `chain` is a list of {x, y, r, foot} in local XY. Nodes marked foot:true get
+// a leg dropping `footDrop` to the base plate, a spread foot pad at the bottom
+// and a screw head on top. The slab is centred on local z = 0.
 // ---------------------------------------------------------------------------
 // TODO 184 — `foot: { headR, engage }` is the foot screw, sized by the caller
 // from its joint: head radius, and the length it runs PAST the leg's foot into
@@ -8051,7 +8047,7 @@ export function makeCock({ length, width, thickness = width * 0.5, studHole = nu
 // and by any seat scan that holds a part clear of the pad (TODO 304: the balance cock's scan stood its foot off the fork
 // cock's NODE radius, 1.35 legs, and the pad it cut stood 0.174 nearer).
 export const bridgeFootPadR = (n) => (n.legR ?? n.r * 0.62) * 1.5;
-export function makeEscapeBridge({ chain, thickness, footDrop, jewels = [], foot = null }) {
+export function makeEscapeBridge({ chain, thickness, footDrop, foot = null }) {
   const g = new THREE.Group();
   // The foot screw's head, needed twice: once by the boss that has to be
   // bored for its shank, once by the screw itself further down.
@@ -8108,48 +8104,6 @@ export function makeEscapeBridge({ chain, thickness, footDrop, jewels = [], foot
     disc.position.set(n.x, n.y, 0);
     g.add(disc);
   }
-  // TODO 295 — the bar STOPS at what each node has bored. It was a box of the
-  // full centre-to-centre length, so its end face landed on the bored boss's
-  // own AXIS: at the escape cock the bar's half-width is 2.09 times the bore's
-  // radius (3.00 at the fork), and it refilled the foot-side half of the bore,
-  // the counterbore and the stone's seat alike — the boss's lathe cut them
-  // honestly and the bar put the metal straight back. A node's keep-out is the
-  // widest hole it carries: the counterbore where there is one, else the bore,
-  // else the foot screw's. The bore/foot/plain PRECEDENCE is the disc loop's
-  // own, not a preference — a node carrying both is built as a bore boss and
-  // no screw bore is cut in it, so reading the widest of all three would claim
-  // a hole that is not there. A plane at that radius is TANGENT to the hole's
-  // wall (every point of the end face is at least keep-out from the axis), so
-  // the bar still welds to the boss across the rim from keep-out to n.r and
-  // never enters the hole.
-  const keepOut = (n) => (n.bore ? Math.max(n.bore, n.cbR ?? 0)
-    : n.foot ? screwBoreR(footHeadR(n))
-    : 0);
-  for (let i = 0; i + 1 < chain.length; i++) {
-    const a = chain[i], b = chain[i + 1];
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const len = Math.hypot(dx, dy);
-    if (len < 1e-6) continue;
-    const ka = keepOut(a), kb = keepOut(b);
-    const barLen = len - ka - kb;
-    if (!(barLen > 0)) {
-      console.warn(`TODO 295: the escape bridge's nodes at (${a.x.toFixed(2)}, ${a.y.toFixed(2)}) and `
-        + `(${b.x.toFixed(2)}, ${b.y.toFixed(2)}) stand ${len.toFixed(3)} apart against keep-outs `
-        + `${ka.toFixed(3)} + ${kb.toFixed(3)} — their holes meet and no bar can join them clear of both`);
-      continue;
-    }
-    for (const [n, k] of [[a, ka], [b, kb]])
-      if (k > 0 && n.r - k < STOCK_MIN_U)
-        console.warn(`TODO 295: the escape bridge's bar meets a node of r ${n.r.toFixed(3)} outside its `
-          + `${k.toFixed(3)} keep-out — ${(n.r - k).toFixed(3)} of rim to weld to, under STOCK_MIN_U ${STOCK_MIN_U.toFixed(3)}`);
-    const w = 2 * Math.min(a.r, b.r) * 0.8; // waisted between the bosses
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(barLen, w, thickness), slabMat);
-    bar.name = 'bridgeBar';
-    const mid = (ka + (len - kb)) / 2;      // the span's midpoint, along a → b
-    bar.position.set(a.x + (dx / len) * mid, a.y + (dy / len) * mid, 0);
-    bar.rotation.z = Math.atan2(dy, dx);
-    g.add(bar);
-  }
   const footScrews = [];
   for (const n of chain) {
     if (!n.foot) continue;
@@ -8194,37 +8148,212 @@ export function makeEscapeBridge({ chain, thickness, footDrop, jewels = [], foot
   }
   if (footScrews.length) g.add(makeScrews({ at: footScrews, headT: STOCK_MIN_U }));
   g.userData.footScrews = footScrews.map((f) => ({ ...f, headT: STOCK_MIN_U }));
-  for (const j of jewels) {
-    // Rubbed-in jewel, seated in its counterbore. Every face is kept OFF
-    // the surrounding boss: the outer wall a hair inside the counterbore
-    // wall, the top a hair below the bridge face, the bottom a hair above
-    // the counterbore floor. Coincident faces here z-fought — the ruby and
-    // the nickel boss share a plane at the same depth, which flickered as a
-    // red/white checkerboard and read as a stone lying IN the surface
-    // rather than set into a bore. (The plate jewels avoid this with the
-    // same margins.)
-    const seatGap = SEAT_FIT;   // TODO 27: the one named fit for a set part
-    const outerR = (j.cbR ?? j.boreR + 0.95) - 0.1; // inside the counterbore wall
-    const jd = Math.max(j.depth - seatGap, j.depth * 0.6);
-    // Dished face (flat seating rim, concave oil sink to the bore) instead
-    // of a flat glossy annulus — same silhouette, nothing rises above the
-    // stone's old top plane. See jewelFaceGeo in main.js for why.
-    const pts = [
-      new THREE.Vector2(j.boreR, -jd / 2), new THREE.Vector2(outerR, -jd / 2),
-      new THREE.Vector2(outerR, jd / 2),
-      new THREE.Vector2(outerR * 0.72, jd / 2),
-      new THREE.Vector2(outerR * 0.48, jd * 0.18),
-      new THREE.Vector2(j.boreR * 1.25, jd * 0.02),
-      new THREE.Vector2(j.boreR, -jd * 0.05),
-      new THREE.Vector2(j.boreR, -jd / 2),
-    ];
-    const dishGeo = new THREE.LatheGeometry(pts, 40);
-    dishGeo.rotateX(Math.PI / 2);
-    const jewel = new THREE.Mesh(dishGeo, MATS.ruby);
-    jewel.name = 'bridgeJewel';
-    jewel.position.set(j.x, j.y, thickness / 2 - seatGap - jd / 2);
-    g.add(jewel);
+  g.userData.thickness = thickness;
+  return g;
+}
+
+// ---------------------------------------------------------------------------
+// §359 — A LEG COCK CUT FROM ONE PIECE: the escape cock and the fork cock. One
+// closed surface carries the head (counterbored for its stone and bored for the
+// pivot), the arm, the foot boss with the SINK its screw's head sits in, the
+// column under it and the foot the column stands on. It replaces five solids
+// standing in one another, which read on screen as an arm laid on a post.
+//
+// AND IT CANNOT TURN. One screw through a round foot holds a cock down and does
+// not stop it swinging about the screw, and an escapement cock that swings moves
+// a pivot. Two STEADY PINS stand in the foot and are pressed through the base
+// plate (TODO 286 step 3). They are blind in the foot, as a cock's are: nothing
+// of them shows from above.
+//
+// legCockFoot derives the foot from the leg and the screw, once, for the seat
+// scan, the builder and every part that is held clear of it:
+//  · sinkR: the head and one seat fit (TODO 27). The sink is as deep as the head
+//    is high, so the head finishes flush with the cock's face;
+//  · nodeR: the sink and a stock floor of rim round it;
+//  · fillet: the column flares into the boss above and the foot below by the
+//    0.15 of its radius the old tapered leg's foot had;
+//  · pinR: each pin the stock floor in DIAMETER, which governs (its load is a
+//    jewelled pivot's; tools/probe-359-one-piece-cocks.mjs prices it);
+//  · rp: the larger of two distances from the screw. In the cock, a stock floor
+//    of metal between the pin and the screw's bore. In the base plate, whose
+//    every hole opens out at the faces by the plate's bevel (mouth, below), a
+//    CLEAR_MARGIN of face between the pin's mouth and the tapped hole's. The
+//    second governs: nearer, the two mouths cut through one another;
+//  · padR: the foot's core, the half again of its column a tapered leg's foot
+//    bore on. lobeR: a stock floor of foot round each pin. The foot is the hull
+//    of the core and the two lobes, so it is long along the pins and no wider
+//    than the old foot across them, which is the side the hack rod passes;
+//  · footT: the pins engage the cock as deep as they engage the plate (§336
+//    landing 4's rule for the fusee cock), under a stock floor of roof.
+// ---------------------------------------------------------------------------
+export function legCockFoot({ legR, headR, plateT, plateTapR, mouth, headT = STOCK_MIN_U }) {
+  const sinkR = headR + SEAT_FIT, pinR = STOCK_MIN_U / 2, nodeR = sinkR + STOCK_MIN_U;
+  const rp = Math.max(screwBoreR(headR) + STOCK_MIN_U, plateTapR + 2 * mouth + CLEAR_MARGIN) + pinR;
+  return { legR, headR, headT, sinkR, nodeR, fillet: legR * 0.15,
+    pinR, rp, padR: legR * 1.5, lobeR: pinR + STOCK_MIN_U, pinT: plateT, footT: plateT + STOCK_MIN_U };
+}
+// The foot in plan as discs, for whatever is held clear of it: the core, and
+// down each side a run whose every disc is drawn out by its own sagitta, so the
+// union covers the hull. The pins stand on the diameter square to the arm (az,
+// its bearing), where the lobes leave the plate beside the arm free.
+const LEG_COCK_HULL_STEPS = 6;
+export function legCockFootDiscs(f, x, y, az) {
+  const out = [{ x, y, r: f.padR }], half = f.rp / LEG_COCK_HULL_STEPS / 2;
+  for (const q of [az + Math.PI / 2, az - Math.PI / 2])
+    for (let k = 1; k <= LEG_COCK_HULL_STEPS; k++) {
+      const u = k / LEG_COCK_HULL_STEPS, r = f.padR + (f.lobeR - f.padR) * u;
+      const sag = k === LEG_COCK_HULL_STEPS ? 0 : r - Math.sqrt(r * r - half * half);
+      out.push({ x: x + Math.cos(q) * f.rp * u, y: y + Math.sin(q) * f.rp * u, r: r + sag });
+    }
+  return out;
+}
+// The stone rubbed into a cock's counterbore. Every face is kept OFF the metal
+// round it: the outer wall inside the counterbore's, the top a seat fit under
+// the cock's face, the bottom over the counterbore's floor. Coincident faces
+// z-fought, and the ruby read as lying IN the surface rather than set in a bore.
+// The face is dished (a flat rim, an oil sink to the bore); see jewelFaceGeo in
+// main.js for why.
+function rubbedInJewel({ x, y, boreR, cbR, depth }, topZ) {
+  const outerR = cbR - 0.1, jd = Math.max(depth - SEAT_FIT, depth * 0.6);
+  const pts = [
+    [boreR, -jd / 2], [outerR, -jd / 2], [outerR, jd / 2], [outerR * 0.72, jd / 2],
+    [outerR * 0.48, jd * 0.18], [boreR * 1.25, jd * 0.02], [boreR, -jd * 0.05], [boreR, -jd / 2],
+  ].map(([a, b]) => new THREE.Vector2(a, b));
+  const geo = new THREE.LatheGeometry(pts, 40);
+  geo.rotateX(Math.PI / 2);
+  const jewel = new THREE.Mesh(geo, MATS.ruby);
+  jewel.name = 'bridgeJewel';
+  jewel.position.set(x, y, topZ - SEAT_FIT - jd / 2);
+  return jewel;
+}
+// head: { x, y, r, bore, cbR, cbDepth, stoneBore }; foot: { x, y, ...legCockFoot() };
+// halfW: the arm's half-width; drop: the slab's underside down to the plate;
+// engage: how far the screw threads into the plate and the pins run through it.
+// Local z = 0 is the slab's mid-plane.
+export function makeLegCock({ head, foot, halfW, thickness, drop, engage }) {
+  const g = new THREE.Group();
+  const zT = thickness / 2, zU = -thickness / 2, zB = zU - drop, zF = zB + foot.footT, zP = zB + foot.pinT;
+  const ch = STOCK_MIN_U / 3;   // the polished bevel: a third of the thinnest rim it runs along, so two thirds stay flat
+  const L = Math.hypot(foot.x - head.x, foot.y - head.y), az = Math.atan2(foot.y - head.y, foot.x - head.x);
+  // A loop is a closed CCW run of { x, y, nx, ny }: a point and its outward normal.
+  const frame = (ox, oy, a) => { const c = Math.cos(a), s = Math.sin(a);
+    return (x, y, nx, ny) => ({ x: ox + c * x - s * y, y: oy + s * x + c * y, nx: c * nx - s * ny, ny: s * nx + c * ny }); };
+  const arc = (put, cx, cy, r, a0, a1, n, sign = 1) => Array.from({ length: n + 1 }, (_, k) => {
+    const a = a0 + ((a1 - a0) * k) / n, c = Math.cos(a), s = Math.sin(a);
+    return put(cx + r * c, cy + r * s, sign * c, sign * s);
+  });
+  const circle = (cx, cy, r, n) => arc(frame(cx, cy, 0), 0, 0, r, 0, 2 * Math.PI, n).slice(0, n);
+  const inset = (loop, d) => loop.map((p) => ({ ...p, x: p.x - d * p.nx, y: p.y - d * p.ny }));
+  // THE SLAB: two discs and the arm between them, each inner corner turned by a
+  // cutter of half the arm's half-width, tangent to the disc and to the arm's flank.
+  const fr = halfW / 2;
+  const reach = (r) => Math.sqrt((r + fr) * (r + fr) - (halfW + fr) * (halfW + fr));   // the cutter's centre along the arm, from the disc's
+  const cA = reach(head.r), cB = L - reach(foot.nodeR);
+  if (!(head.r > halfW && foot.nodeR > halfW && cB > cA))
+    console.warn(`§359: a leg cock's arm (half-width ${halfW.toFixed(3)}, ${L.toFixed(3)} long) leaves no run between its corners `
+      + `(${cA.toFixed(3)} and ${cB.toFixed(3)} from the head) — its outline crosses itself`);
+  const put = frame(head.x, head.y, az);
+  const tA = Math.atan2(halfW + fr, cA), tB = Math.atan2(halfW + fr, cB - L);
+  const slab = [
+    ...arc(put, cA, -halfW - fr, fr, Math.PI - tA, Math.PI / 2, 6, -1),
+    ...arc(put, cB, -halfW - fr, fr, Math.PI / 2, Math.PI - tB, 6, -1),
+    ...arc(put, L, 0, foot.nodeR, -tB, tB, 40).slice(1, -1),
+    ...arc(put, cB, halfW + fr, fr, tB - Math.PI, -Math.PI / 2, 6, -1),
+    ...arc(put, cA, halfW + fr, fr, -Math.PI / 2, tA - Math.PI, 6, -1),
+    ...arc(put, 0, 0, head.r, tA, 2 * Math.PI - tA, 40).slice(1, -1),
+  ];
+  // THE FOOT: the hull of the core and the two lobes, along the pins' line,
+  // which is square to the arm.
+  const putF = frame(foot.x, foot.y, az + Math.PI / 2);
+  const tH = Math.acos((foot.padR - foot.lobeR) / foot.rp);   // where a line tangent to the core and a lobe touches both
+  const footRim = [
+    ...arc(putF, foot.rp, 0, foot.lobeR, -tH, tH, 12),
+    ...arc(putF, 0, 0, foot.padR, tH, Math.PI - tH, 16),
+    ...arc(putF, -foot.rp, 0, foot.lobeR, Math.PI - tH, Math.PI + tH, 12),
+    ...arc(putF, 0, 0, foot.padR, Math.PI + tH, 2 * Math.PI - tH, 16),
+  ];
+  const pins = [az + Math.PI / 2, az - Math.PI / 2].map((q) => ({ x: foot.x + foot.rp * Math.cos(q), y: foot.y + foot.rp * Math.sin(q) }));
+  const pinHoles = pins.map((p) => circle(p.x, p.y, foot.pinR, 24));
+  const boreR = screwBoreR(foot.headR), ring = (r) => circle(foot.x, foot.y, r, 40);
+  const screwBore = ring(boreR), sink = ring(foot.sinkR);
+  const headBore = circle(head.x, head.y, head.bore, 40), counterbore = circle(head.x, head.y, head.cbR, 40);
+  // The skin, each triangle turned to its own outward normal, so every ring two
+  // faces share is the same numbers in both and the body is closed by construction.
+  const pos = [], nor = [], uv = [];
+  const tri = (P, N) => {
+    const [a, b, c] = P, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const k = N.reduce((q, n) => [q[0] + n[0], q[1] + n[1], q[2] + n[2]], [0, 0, 0]);
+    const out = (uy * vz - uz * vy) * k[0] + (uz * vx - ux * vz) * k[1] + (ux * vy - uy * vx) * k[2] >= 0;
+    for (const i of out ? [0, 1, 2] : [0, 2, 1]) { pos.push(...P[i]); nor.push(...N[i]); uv.push(P[i][0], P[i][1]); }
+  };
+  const face = (outer, holes, z, up) => {   // a flat face at z
+    const V2 = (l) => l.map((p) => new THREE.Vector2(p.x, p.y)), all = [outer, ...holes].flat();
+    for (const t of THREE.ShapeUtils.triangulateShape(V2(outer), holes.map(V2)))
+      tri(t.map((i) => [all[i].x, all[i].y, z]), [[0, 0, up], [0, 0, up], [0, 0, up]]);
+  };
+  // a band between two loops of the same count; nr, nz: the share of each point's own normal and of z in the surface's
+  const band = (A, zA, B, zBand, [rA, nzA], [rB, nzB] = [rA, nzA]) => {
+    for (let i = 0; i < A.length; i++) {
+      const j = (i + 1) % A.length;
+      const a = [A[i].x, A[i].y, zA], b = [A[j].x, A[j].y, zA], c = [B[j].x, B[j].y, zBand], d = [B[i].x, B[i].y, zBand];
+      const n = (p, r, z) => [p.nx * r, p.ny * r, z];
+      const na = n(A[i], rA, nzA), nb = n(A[j], rA, nzA), nc = n(B[j], rB, nzB), nd = n(B[i], rB, nzB);
+      tri([a, b, c], [na, nb, nc]); tri([a, c, d], [na, nc, nd]);
+    }
+  };
+  const OUT = [1, 0], IN = [-1, 0], BEVEL = [Math.SQRT1_2, Math.SQRT1_2];
+  const slabTop = inset(slab, ch), footTop = inset(footRim, ch);
+  const zCb = zT - head.cbDepth, zSink = zT - foot.headT;
+  const flare = ring(foot.legR + foot.fillet);
+  // the slab
+  face(slabTop, [counterbore, sink], zT, 1);
+  band(slabTop, zT, slab, zT - ch, BEVEL);
+  band(slab, zT - ch, slab, zU, OUT);
+  face(slab, [headBore, flare], zU, -1);
+  // the stone's seat and the pivot's bore
+  band(counterbore, zT, counterbore, zCb, IN);
+  face(counterbore, [headBore], zCb, 1);
+  band(headBore, zCb, headBore, zU, IN);
+  // the screw's sink, and its clearance bore down through the column and foot
+  band(sink, zT, sink, zSink, IN);
+  face(sink, [screwBore], zSink, 1);
+  band(screwBore, zSink, screwBore, zB, IN);
+  // the column, flaring into the boss and into the foot
+  const N = 5, col = [];
+  for (let k = 0; k <= N; k++) { const a = (k / N) * (Math.PI / 2); col.push([foot.legR + foot.fillet * (1 - Math.sin(a)), zU - foot.fillet * (1 - Math.cos(a)), Math.cos(a), -Math.sin(a)]); }
+  for (let k = N; k >= 0; k--) { const [r, z, nz, nr] = col[k]; col.push([r, zF + (zU - z), -nz, nr]); }
+  const rings = col.map(([r], k) => (k === 0 || k === col.length - 1 ? flare : ring(r)));
+  for (let k = 0; k + 1 < col.length; k++)
+    band(rings[k], col[k][1], rings[k + 1], col[k + 1][1], [-col[k][3], -col[k][2]], [-col[k + 1][3], -col[k + 1][2]]);
+  // the foot, bored through for the screw and blind from below for both pins
+  face(footTop, [flare], zF, 1);
+  band(footTop, zF, footRim, zF - ch, BEVEL);
+  band(footRim, zF - ch, footRim, zB, OUT);
+  face(footRim, [screwBore, ...pinHoles], zB, -1);
+  for (const h of pinHoles) { band(h, zP, h, zB, IN); face(h, [], zP, -1); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const body = new THREE.Mesh(geo, MATS.ribbedNickel);
+  body.name = 'cockBody';
+  g.add(body);
+  g.add(rubbedInJewel({ x: head.x, y: head.y, boreR: head.stoneBore, cbR: head.cbR, depth: head.cbDepth }, zT));
+  const pinH = foot.pinT + engage;
+  for (const p of pins) {
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(foot.pinR, foot.pinR, pinH, 24), MATS.steel);
+    pin.geometry.rotateX(Math.PI / 2);
+    pin.name = 'steadyPin';
+    pin.position.set(p.x, p.y, zP - pinH / 2);
+    g.add(pin);
   }
+  // The screw: its head in the sink, flush with the face, its shank down the
+  // column's bore and `engage` into the plate, threaded there (TODO 184).
+  const clamp = thickness - foot.headT + drop;
+  const screw = { x: foot.x, y: foot.y, z: zT, a: az, headR: foot.headR, shank: clamp + engage, clamp, tapped: true };
+  g.add(makeScrews({ at: [screw], headT: foot.headT }));
+  g.userData.footScrews = [{ ...screw, headT: foot.headT }];
+  g.userData.steadyPins = pins.map((p) => ({ ...p, r: foot.pinR }));
   g.userData.thickness = thickness;
   return g;
 }
