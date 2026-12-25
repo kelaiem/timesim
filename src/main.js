@@ -53234,19 +53234,20 @@ updateCrownUI();
     badge.className = 'exp-tier';
     badge.dataset.tier = row.tier;   // state is an attribute (§72): the word is display, the tier is the value
     badge.textContent = t(TIER_WORD[row.tier]);
-    badge.title = t(row.tier === 'incubating' ? 'Works at one setting only; refused elsewhere' : 'Works across its range, checked by the automated tests');
+    badge.title = t(row.tier === 'incubating' ? 'Works at a few settings only; refused elsewhere' : 'Works across its range, checked by the automated tests');
     name.append(' ', badge);
     const sel = document.createElement('select');
     sel.id = `exp-${row.id}`;
     sel.dataset.usage = `spec:${row.param}`;
     sel.title = t(row.help);
-    for (const [value, label, vph] of row.options) {
+    const here = row.current(SPEC);
+    for (const [value, label, vphPick] of row.options) {
+      const vph = vphPick && value === here ? SPEC.vph : vphPick;   // §351: a running build prints ITS beat, not the one a pick would set
       const o = document.createElement('option');
       o.value = value;   // canonical, never localized (§73)
       o.textContent = vph ? `${t(label)}, ${fmtInt(vph)} A/h` : t(label);   // §73: the rate in the UI locale's digits
       sel.appendChild(o);
     }
-    const here = row.current(SPEC);
     sel.value = here;
     sel.addEventListener('change', () => {
       const { search, changed } = experimentalSearch(location.search, row, sel.value, SPEC);

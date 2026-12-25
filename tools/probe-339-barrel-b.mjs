@@ -10,10 +10,12 @@
 //   3. THE DRIVE: over the wind (setPose tension 0…1) B turns exactly −n times drum A (the band's spur mesh), and both
 //      set-up stacks (the drum's and B's) are built. Control: the ratio is not +n and not −1.
 //   4. THE WORD: the boot raises exactly the warnings this landing records as its debt (DECLARED below, by their names):
-//      the doubled drive overdriving the 14,400 balance (TODO 192, 216, 207/242; the 36,000 row is the target). A warning
-//      beyond them, or a declared one that stopped firing, fails.
+//      the maintaining detent's unproven seat (TODO 320), and nothing from the balance, which since §351 is solved for the
+//      doubled drive at every beat the double barrel builds at (14,400, 18,000 and 36,000). A warning beyond them, or a
+//      declared one that stopped firing, fails. At 18,000 the same.
 //   5. NOTHING ELSE MOVED: the default and `alarm=0` boot silent with no B (equalisation.going.barrelB null, no
-//      barrelBGroup), and ?barrels=2 is REFUSED, loudly, where its seat was never solved (with the alarm; on a form case).
+//      barrelBGroup), and ?barrels=2 is REFUSED, loudly, where its seat was never solved (with the alarm; on a form case)
+//      and, since §351, at a beat with no balance solved for it (21,600, which keeps its beat; 28,800, refused too).
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -42,7 +44,7 @@ if (process.argv[2] === '--child') {
           if (Math.hypot(v.x - dp.x, v.y - dp.y) < reach && v.z < chainLow.z) chainLow = { z: v.z, t: i / 40 }; } }); }
     chainLow.bandTop = P.bandTop;
   }
-  process.stdout.write('\n@@' + JSON.stringify({ warns: r.warns, early: early.filter((w) => !r.warns.includes(w)), going: E?.going ?? null,
+  process.stdout.write('\n@@' + JSON.stringify({ warns: r.warns, early: early.filter((w) => !r.warns.includes(w)), going: E?.going ?? null, vph: Math.round(c.oscillator.fImpliedHz * 7200),
     drumPos: d ? [d.position.x, d.position.y, d.position.z] : null, bPos: g ? [g.position.x, g.position.y, g.position.z] : null,
     stackA: !!c.labelEntries.find((e) => e.name === 'Set-up work'), stackB: !!sc.getObjectByName('setupStackB'), chainLow, band: !!sc.getObjectByName('drumBand'), rot }) + '\n');
   process.exit(0);
@@ -60,7 +62,7 @@ let fail = 0;
 const row = (ok, what) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${what}`); if (!ok) fail++; };
 const rel = (a, b) => Math.abs(a - b) / Math.abs(b), f = (x, d = 4) => (+x).toFixed(d);
 
-const def = boot(''), a0 = boot('alarm=0'), B3 = boot('alarm=0&barrels=2');
+const def = boot(''), a0 = boot('alarm=0'), B3 = boot('alarm=0&barrels=2'), B3_ = B3;
 const R0 = def.going, setup = R0.windRangeRad[0], sweep = R0.windRangeRad[1] - R0.windRangeRad[0];
 const fw = { setupClicks: R0.setup.clicks, setupTeeth: R0.setup.teeth };
 const { CHAIN_END_R_OUT, CLEAR_MARGIN } = await import('../src/layout.js');
@@ -87,9 +89,13 @@ row(B3.stackA && B3.stackB && B3.band, '3. the drum\'s band and both set-up stac
 row(!!B3.chainLow && B3.chainLow.bandTop <= B3.chainLow.z - CLEAR_MARGIN && B3.chainLow.z - CLEAR_MARGIN - B3.chainLow.bandTop < 0.01,
   `3. the band's top ${B3.chainLow?.bandTop} stands one CLEAR_MARGIN under the chain's lowest metal in its reach over the reserve (${B3.chainLow && f(B3.chainLow.z)} at tension ${B3.chainLow?.t}), within the 0.01 it is rounded to`);
 // 4
-const DECLARED = ['TODO 192: AMPLITUDE_CLAIM_DEG', 'TODO 216: the serviced (nominal) corner knocks', 'TODO 207/242: BAL_RIM_F'];
+const DECLARED = ['maintaining detent: no clear azimuth found'];   // TODO 320
+for (const [q, B3] of [['alarm=0&barrels=2', B3_], ['alarm=0&barrels=2&vph=18000', boot('alarm=0&barrels=2&vph=18000')]]) {
+const T = B3.going.energy.amplitude.target;
+row(!!B3.bPos && T.met && T.tight && T.radiusTight, `4. ${q}: the balance is the heaviest its doubled drive carries (r ${T.radius}, rim ${T.rimF}: ${f(T.nominalVertical, 2)}°, one step heavier ${f(T.heavier.nominalVertical, 2)}°)`);
 const extra = [...B3.warns, ...B3.early].filter((w) => !DECLARED.some((p) => w.startsWith(p))), stale = DECLARED.filter((p) => !B3.warns.some((w) => w.startsWith(p)));
-row(!extra.length && !stale.length, `4. the boot raises exactly the ${DECLARED.length} declared warnings${extra.length ? `; beyond them: ${extra.map((w) => w.slice(0, 90)).join(' | ')}` : ''}${stale.length ? `; stopped firing: ${stale.join(', ')}` : ''}`);
+row(!extra.length && !stale.length, `4. ${q}: the boot raises exactly the ${DECLARED.length} declared warning(s)${extra.length ? `; beyond them: ${extra.map((w) => w.slice(0, 90)).join(' | ')}` : ''}${stale.length ? `; stopped firing: ${stale.join(', ')}` : ''}`);
+}
 // 5
 for (const [q, b] of [['(default)', def], ['alarm=0', a0]])
   row(b.warns.length === 0 && b.early.length === 0 && !b.going.barrelB && !b.bPos && !b.stackB, `5. ${q} boots silent with no second barrel`);
@@ -97,9 +103,14 @@ for (const q of ['barrels=2', 'alarm=0&barrels=2&case=fitted']) {
   const b = boot(q);
   row(b.early.some((w) => w.startsWith('§339: ?barrels=2 is refused')) && !b.bPos && !b.going.barrelB, `5. '${q}' is refused loudly and builds the one drum`);
 }
-// 6. THE 36,000 ROW ON THIS BUILD (landing 3d): RATE_TABLE[36000].parallel's balance (r 8.25, rim 0.235) reaches the
+for (const [q, vph] of [['alarm=0&barrels=2&vph=21600', 21600], ['alarm=0&barrels=2&vph=28800', 14400]]) {
+  const b = boot(q);
+  row(b.early.some((w) => w.startsWith('§351: ?barrels=2 is refused')) && !b.bPos && !b.going.barrelB && b.vph === vph && b.warns.length === 0,
+    `5. '${q}' is refused loudly and builds the one drum at ${b.vph} A/h, silent`);
+}
+// 6. THE 36,000 ROW ON THIS BUILD (landing 3d): RATE_TABLE[36000].parallel's balance (r 8.25, rim 0.240) reaches the
 //    target and starts, so the record's TODO 192/216/207/242 rows are SILENT there, and the rate builds (not refused).
-//    It raises nothing else. The stop-work's lock disc (§329) went quiet at landing 3h, when its check credited the pin
+//    It raises nothing else but the maintaining detent's seat (TODO 320). The stop-work's lock disc (§329) went quiet at landing 3h, when its check credited the pin
 //    holding the star at the passage's ends (probe-339-stopwork-hold.mjs). The maintaining
 //    detent's beak at the doubled torque (TODO 218, 221) went quiet when the ring was chosen by its click's worst recoil
 //    rather than a whole pitch (landing 3f), and the escape pinion's bore band (TODO 175) when landing 3g cut the mesh
@@ -110,7 +121,7 @@ for (const q of ['barrels=2', 'alarm=0&barrels=2&case=fitted']) {
   const amp = all.filter((w) => /^TODO (192|216|207\/242|242):/.test(w));
   row(!all.some((w) => w.startsWith('TODO 292: ?vph=36000 is refused')) && amp.length === 0,
     `6. alarm=0&barrels=2&vph=36000 builds the rate, and its balance rows are silent${amp.length ? `: ${amp.map((w) => w.slice(0, 80)).join(' | ')}` : ''}`);
-  const DECL36 = [];
+  const DECL36 = DECLARED;
   const extra36 = all.filter((w) => !DECL36.some((p) => w.startsWith(p))), stale36 = DECL36.filter((p) => !all.some((w) => w.startsWith(p)));
   row(!extra36.length && !stale36.length, `6. it raises no other warning (${all.length} lines)${extra36.length ? `; beyond them: ${extra36.map((w) => w.slice(0, 80)).join(' | ')}` : ''}${stale36.length ? `; stopped firing: ${stale36.join(', ')}` : ''}`);
 }

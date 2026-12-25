@@ -136,9 +136,19 @@
 // corridor's reset rod elbow fouls (−0.87) and the maintaining spring's tip
 // leaves its contact.
 const RATE_TABLE = {
-  14400: { fourthTeeth: 64, escPinion: 8, module: 0.2625, d4: 18.214767593871496, d4Form: 19.222357121153717, balanceR: 11.5, rimF: 0.345, claimDeg: 126, peakDeg: 328, caseBound: true }, // 8/64 = 1/8 — §343, the chronometer's beat
-  18000: { fourthTeeth: 80, escPinion: 8, d4: 18.214767593871496, d4Form: 18.7520672519568, balanceR: 11, rimF: 0.245, claimDeg: 129, peakDeg: 325 }, // 8/80 = 1/10 — the shipped movement until §343 landing 3
-  21600: { fourthTeeth: 96, escPinion: 8, d4: 18.214767593871496, d4Form: 19.22106386092866, balanceR: 9.25, rimF: 0.245, claimDeg: 129, peakDeg: 313 }, // 8/96 = 1/12
+  14400: { fourthTeeth: 64, escPinion: 8, module: 0.2625, d4: 18.214767593871496, d4Form: 19.222357121153717, balanceR: 11.5, rimF: 0.345, claimDeg: 126, peakDeg: 328, caseBound: true,
+    // §351 — at ?barrels=2 (the owner's call, 2026-12-25: the slower beats keep the double barrel, each with a balance its
+    // doubled drive was solved for). The TODO 242 rule on alarm=0&barrels=2: the wheel is the reference's (r 11.5, the
+    // largest a row carries), and rim 0.710 is the heaviest that reaches the target and starts itself: 200.56°, one step
+    // heavier (0.715) 199.43°. On the one drum's rim (0.345) the same drive swung it 346.67°, past the knock at 327.06°.
+    parallel: { balanceR: 11.5, rimF: 0.710, claimDeg: 126, peakDeg: 328 } }, // 8/64 = 1/8 — §343, the chronometer's beat
+  18000: { fourthTeeth: 80, escPinion: 8, d4: 18.214767593871496, d4Form: 18.7520672519568, balanceR: 11, rimF: 0.245, claimDeg: 129, peakDeg: 325,
+    // §351 — at ?barrels=2, the same rule: the doubled drive reaches the reference wheel here too (r 11 at the lightest rim
+    // swings 334° one BAL_R_STEP larger, so TODO 242's rule asks for the larger wheel), and its rim is the heaviest step
+    // that reaches the target: 0.490 (0.495 sustains 199.57°).
+    parallel: { balanceR: 11.5, rimF: 0.490, claimDeg: 130, peakDeg: 328 } }, // 8/80 = 1/10 — the shipped movement until §343 landing 3
+  21600: { fourthTeeth: 96, escPinion: 8, d4: 18.214767593871496, d4Form: 19.22106386092866, balanceR: 9.25, rimF: 0.245, claimDeg: 129, peakDeg: 313 }, // 8/96 = 1/12. §351: no `parallel` balance, so ?barrels=2 is refused here: the r 11.5
+  // wheel the doubled drive reaches clamps both cocks' cut edges at the plate rim, and its stations are not re-laid.
   28800: { fourthTeeth: 96, escPinion: 6, undriven: 'TODO 292 — no balance the honest mainspring (TODO 291) drives to AMPLITUDE_TARGET_DEG and starts at this rate' }, // 6/96 = 1/16
   // §339 landing 3g — TODO 292's mesh: 7 leaves clear the bore where 6 cannot, cut at §50's module floor.
   36000: { fourthTeeth: 140, escPinion: 7, module: 'floor', undriven: 'TODO 292 — no balance the honest mainspring (TODO 291) drives to AMPLITUDE_TARGET_DEG and starts at this rate',
@@ -161,7 +171,8 @@ const RATE_TABLE = {
 import { SPEC_FIELDS } from './spec-fields.js';   // §351 landing 0 — the one spec schema: each key's kind, where it is offered, its accepted values
 export const DEFAULT_VPH = 14400;   // §343 landing 3 — the chronometer's beat is the shipped watch (the owner's call)
 // The row a rate's balance reads: its own, or the shipped movement's.
-// §339 landing 3d: at ?barrels=2 a row's `parallel` balance, the one the two barrels' doubled drive is solved for.
+// §339 landing 3d: at ?barrels=2 a row's `parallel` balance, the one the two barrels' doubled drive is solved for (SPEC
+// refuses the double barrel at a rate without one, §351).
 const rateBalanceRow = (vph) => (SPEC.barrels === 2 && RATE_TABLE[vph].parallel ? RATE_TABLE[vph].parallel
   : RATE_TABLE[vph].rimF !== undefined ? RATE_TABLE[vph] : RATE_TABLE[DEFAULT_VPH]);
 export const FOURTH_MODULE_DEFAULT = 0.21; // the fourth⇄escape mesh's cut, the rows above's module when they carry none
@@ -528,9 +539,14 @@ export const SPEC = (() => {
   // POWER (the owner's rewiring, 2026-11-18: the key names the design that IS two going barrels; it was `?barrels=3` while
   // `2` meant the chain pulley above). Its seat was solved on the round alarm-free build at the shipped reserve, so a build
   // with the alarm (whose metal stands in that seat), a form case (another plate) or another reserve is refused loudly and
-  // builds the one drum. null = the one drum (a `1` is that null, so it is not a second key). Any other count names no
+  // builds the one drum. So is a beat whose row carries no `parallel` balance (§351, the owner's call 2026-12-25): the
+  // doubled drive swings a balance solved for one drum past the knock, so the double barrel builds only where a balance
+  // was solved for it. null = the one drum (a `1` is that null, so it is not a second key). Any other count names no
   // design and says so: an old `?barrels=3` link must not quietly build the default.
-  const barrels = wantsDouble ? (alarm === false && reserveHours === PULLEY_BARREL_HOURS && !raw.caseShape ? 2
+  const doubleRates = Object.keys(RATE_TABLE).filter((r) => RATE_TABLE[r].parallel);
+  const barrels = wantsDouble ? (alarm === false && reserveHours === PULLEY_BARREL_HOURS && !raw.caseShape
+      ? (RATE_TABLE[vphAsked].parallel ? 2
+        : (refuseSpec(['barrels'], `§351: ?barrels=2 is refused at ${vphAsked} A/h — no balance is solved for its doubled drive there (it builds at ${doubleRates.join(', ')}); building the one drum`), null))
       : (refuseSpec(['barrels'], `§339: ?barrels=2 is refused here — PARALLEL_BARREL's seat was solved on the round alarm-free build at ${PULLEY_BARREL_HOURS} h; building the one drum`), null))
     : given(raw.barrels) && Number(raw.barrels) !== 1
       ? (refuseSpec(['barrels'], `§339: ?barrels=${raw.barrels} names no design — 2 is the double barrel (it was 3 before 2026-11-18), and the chain pulley is ?pulley=1; building the one drum`), null)

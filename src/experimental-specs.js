@@ -7,19 +7,20 @@
 //   id        stable name, used for the control's id and its usage tag; never shown
 //   label     the control's name, English (the display site runs it through t())
 //   help      one plain sentence of what it does, English (the control's title)
-//   tier      'incubating' (builds at ONE solved point and is refused elsewhere) or 'supported' (builds across a declared
+//   tier      'incubating' (builds only at the few points it was solved at and is refused elsewhere) or 'supported' (builds across a declared
 //             range, swept by the battery at least once). §351: an incubating row is reachable from the URL and from here,
 //             never from the main menus; a feature moves out of this group when it is public
 //   param     the URL key it sets (a key of src/spec-fields.js' SPEC_FIELDS, never a field name)
 //   options   [value, label, vph?]; the value '' is the build without the feature (the key absent from the URL), and a
-//             third entry is the beat rate the option builds, which the panel prints after the label in the reader's digits
+//             third entry is the beat rate a pick builds, which the panel prints after the label in the reader's digits (a
+//             running build prints its own beat there, since the feature may stand at others)
 //   requires  per option value, the OTHER URL keys that value needs to be built rather than refused: a string sets the key,
 //             null removes it. They are the refusal conditions SPEC states in layout.js, written as the URL that satisfies
 //             them; `probe-experimental-specs.mjs` boots each option with its requirements applied and holds that it is
 //             built and not refused, so a row whose requirements drift from the resolver fails there
 //   current   (spec) → the option value the running build carries, read off the RESOLVED spec, so a request SPEC refused
 //             shows as not built (the verdict row says why)
-//   off       optional: the other keys turning the feature OFF must clear, because without it they would be refused
+//   off       optional, (spec) → the other keys turning the feature OFF must clear, because without it they would be refused
 //   cleanAt   the query of the feature's CLEAN build, the one that boots silent: what earns the row its place here
 //   note      optional plain sentence of a known limit the build reports (shown under the control)
 //
@@ -27,8 +28,10 @@
 
 // THE RULE FOR A ROW (the owner's pick, 2026-11-20): a feature is offered here only where at least one of its builds is
 // CLEAN, booting with no warning, and its requirements are that build. Measured on native boots at this tree:
-//   double barrel  alarm=0&barrels=2&vph=36000 boots silent; at the default 14,400 (and 21,600) its doubled drive swings
-//                  the balance past the knock (three warnings), so the option builds the 36,000 watch it was solved for
+//   double barrel  alarm=0&barrels=2&vph=36000, the watch it was solved for, is what a pick builds (it boots with one
+//                  warning until TODO 320 re-sites the maintaining detent). It also builds at 14,400 and 18,000, each on
+//                  a balance solved for its doubled drive (layout.js RATE_TABLE's `parallel` rows, §351), and is refused
+//                  at every other beat
 //   pillars        frame=pillars boots silent (a battery point, swept)
 //   stop iron      arrest=stop-iron boots silent (a battery point, swept)
 //   sliding hands  hands=slide&case=fitted&alarm=0 boots silent; with the alarm the fitted case carries its own three
@@ -49,8 +52,9 @@ export const EXPERIMENTAL_SPECS = Object.freeze([
     help: 'A second mainspring barrel beside the first, geared to it, for about twice the power: enough to drive the fastest beat',
     options: Object.freeze([['', 'Off'], ['2', 'On', 36000]]),
     requires: Object.freeze({ 2: DOUBLE_BARREL_NEEDS }),
-    // Off returns the beat to the default too: no other rate is driven by the one barrel and 36,000 would be refused.
-    off: Object.freeze({ vph: null }),
+    // Off returns the beat to the default too, but only from 36,000, which the one barrel cannot drive; 14,400 and 18,000
+    // are built on one barrel, so they stay.
+    off: (s) => (s && String(s.vph) !== DOUBLE_BARREL_NEEDS.vph ? {} : { vph: null }),
     current: (s) => (s.barrels === 2 ? '2' : ''),
     note: 'Builds only with the alarm off, a round case and the 30 h reserve, so it sets those too',
   }),
@@ -97,7 +101,7 @@ export function experimentalSearch(search, row, value, spec = null) {
     const after = p.has(k) ? p.get(k) : null;
     if (before !== after && k !== row.param) changed.push([k, before, after]);
   };
-  if (value === '') { put(row.param, null); for (const [k, v] of Object.entries(row.off ?? {})) put(k, v); }
+  if (value === '') { put(row.param, null); for (const [k, v] of Object.entries(row.off?.(spec) ?? {})) put(k, v); }
   else {
     put(row.param, value);
     const when = row.requiresWhen && spec ? row.requiresWhen(spec) : null;
