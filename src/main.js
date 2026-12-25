@@ -6464,6 +6464,20 @@ const FORK_SWEEP = (() => {
   };
   return { reach, BIN, clear, maxReach: Math.max(...reach) };
 })();
+// §359 — THE ESCAPE AND FORK COCKS' FOOT, one derivation for both (geometry.js
+// legCockFoot): the leg a sleeve round its screw (TODO 184 step 2), a sink for
+// the screw's head in the boss over it, and two steady pins in the foot under
+// it. Whatever the foot is held clear of reads it as the discs legCockFootDiscs
+// gives, and its clearance at a seat is legCockFootClear's. The arm's half-width is the one both cocks had: 0.8 of the smaller of
+// the pivot boss and the leg's 1.35.
+const LEG_COCK_FOOT = G.legCockFoot({ legR: COCK_LEG_BORE_R + STOCK_MIN_U, headR: COCK_SCREW_HEAD_R, plateT: BACK_PLATE_T,
+  plateTapR: COCK_PLATE_TAP_R, mouth: plateR * G.PLATE_BEVEL_F });
+const legCockFootClear = (x, y, az, clear) => {   // clear(x, y, r): the signed gap from that disc to whatever is asked about
+  let c = Infinity;
+  for (const d of G.legCockFootDiscs(LEG_COCK_FOOT, x, y, az)) c = Math.min(c, clear(d.x, d.y, d.r));
+  return c;
+};
+const legCockHalfW = (bossR) => Math.min(bossR, LEG_COCK_FOOT.legR * 1.35) * 0.8;
 const forkCock = (() => {
   // Everything the legs have to miss on the way down to the base plate.
   // Wheels are given as their SWEPT DISCS about their own axes (exact for a
@@ -6492,6 +6506,21 @@ const forkCock = (() => {
     for (const d of discs) c = Math.min(c, Math.hypot(x - d.x, y - d.y) - d.r);
     return c;
   };
+  // §359 — the FOOT is under all of that but the train's own lower ends: it
+  // tops out LEG_COCK_FOOT.footT over the plate, so it is held to what sweeps
+  // under that height and the margin, and not to the balance's rim, which
+  // turns far over it. (The fork's sector is kept: it is the nearest neighbour
+  // and costs the foot nothing.)
+  const FOOT_BAND_TOP = BACK_PLATE_Z + BACK_PLATE_T / 2 + LEG_COCK_FOOT.footT + CLEAR_MARGIN;
+  const footDiscs = [
+    [barrelArbor, P.barrel], [centerArbor, P.center], [thirdArbor, P.third], [fourthArbor, P.fourth], [escapeArbor, P.escape],
+    [secondsCamArbor, P.fourth], [hammerGroup, hammerPivotPos], [balanceGroup, P.balance],
+  ].map(([o, c]) => ({ x: c.x, y: c.y, r: xyRadiusAbout(o, c, FOOT_BAND_TOP) }));
+  const footClear = (x, y, rad) => {
+    let c = FORK_SWEEP.clear(x, y);
+    for (const d of footDiscs) c = Math.min(c, Math.hypot(x - d.x, y - d.y) - d.r);
+    return c - rad - CLEAR_MARGIN;
+  };
   // The boss carries a rubbed-in jewel in its counterbore — sized so the
   // boss keeps a full ring of metal outside the recess. (Declared before
   // the leg solve: the leg must clear for the BAR that will connect it to
@@ -6504,15 +6533,19 @@ const forkCock = (() => {
   const bossFork = jewelOuterFor(forkBore) + 0.15;
   // One leg outboard of each axis. Scan the bearing away from the other axis
   // (±100°) and the reach; take the nearest feasible seat, which keeps the
-  // bridge compact. hostBossR is the host end's boss radius — it sizes the
+  // cock compact (§359: nearest over EVERY bearing, the escape cock's rule. The
+  // scan used to stop at the first bearing that had a seat at all, and with the
+  // boss that sinks the screw's head that seat stood farther out, in the hack
+  // rod's way, and re-routed the rod and the stop lever behind it). hostBossR is the host end's boss radius — it sizes the
   // connecting bar the seat commits the bridge to.
   const legFor = (host, other, legR, hostBossR, clearSpring = true) => {
     const away = Math.atan2(host.y - other.y, host.x - other.x);
-    // What must clear at the seat is the chain NODE built there (legR·1.35)
-    // — the leg shaft alone under-clears by 0.4, which was latent while the
-    // balance rode above the slab and bites now that they share a z-band.
-    const nodeR = legR * 1.35;
-    const barHW = Math.min(hostBossR, nodeR) * 0.8; // makeEscapeBridge's bar half-width
+    // What must clear at the seat is the foot BOSS built there and the foot under
+    // it — the leg shaft alone under-clears,
+    // which was latent while the balance rode above the slab and bites now that
+    // they share a z-band.
+    const nodeR = LEG_COCK_FOOT.nodeR;
+    const barHW = legCockHalfW(hostBossR);
     // TODO 30 wall three — the three walls are GRADED as signed margins rather
     // than tested, so a scan that finds nothing can still say WHICH wall
     // stopped it and BY HOW MUCH. The feasibility test is unchanged: a seat
@@ -6527,7 +6560,8 @@ const forkCock = (() => {
         for (let reach = 3; reach <= 16; reach += 0.25) {
           const x = host.x + Math.cos(a) * reach, y = host.y + Math.sin(a) * reach;
           const mPlate = (plateR - legR - 1) - Math.hypot(x, y);      // seat stays on the plate
-          const mFloor = floorClear(x, y) - (nodeR + CLEAR_MARGIN);   // node clears every swept disc
+          let mFloor = floorClear(x, y) - (nodeR + CLEAR_MARGIN);   // boss and foot clear every swept disc
+          if (mFloor >= 0) mFloor = Math.min(mFloor, legCockFootClear(x, y, a, footClear));
           // The BAR from the host boss to this seat rides in the slab's own
           // z-band — the band the balance (rim + timing screws) now sweeps —
           // so the bar's edge must clear the balance's swept disc in XY.
@@ -6565,15 +6599,13 @@ const forkCock = (() => {
           if (!best || reach < best.reach) best = { x, y, reach, a, short, mPlate, mFloor, mBar, mSpine };
         }
       }
-      if (best) break; // nearest feasible bearing to the ideal wins — unchanged
     }
     return best || { ...near, missed: true };
   };
   // TODO 184 step 2 — the leg is a SLEEVE round its foot screw: one
-  // clearance bore plus STOCK_MIN_U of wall. It was a bare 1.15 here while
-  // makeEscapeBridge drew the leg at 0.62 of the node (0.963) — one radius
-  // written twice. The scan and the drawing now read this one.
-  const legR = COCK_LEG_BORE_R + STOCK_MIN_U;
+  // clearance bore plus STOCK_MIN_U of wall. The scan and the drawing read
+  // this one radius.
+  const legR = LEG_COCK_FOOT.legR;
   const legB = (() => {   // §343: a seat clear of the spring's disc when one exists, else the balance's alone
     const pref = legFor(P.fork, P.escape, legR, bossFork, true);
     return pref.missed ? legFor(P.fork, P.escape, legR, bossFork, false) : pref;
@@ -6610,32 +6642,30 @@ const forkCock = (() => {
   // seat left the stone standing more than half proud of a thin wall.
   const forkCbR = forkBore + 0.55;
   const forkCbDepth = FORK_COCK_T * 0.65;
+  // the plan the later scans hold their own parts clear of: the two bosses, and
+  // the foot's (balance cock, below)
   const chain = [
-    { x: P.fork.x, y: P.fork.y, r: bossFork, bore: forkBore, cbR: forkCbR, cbDepth: forkCbDepth },
-    { x: legB.x, y: legB.y, r: legR * 1.35, foot: true, legR },
+    { x: P.fork.x, y: P.fork.y, r: bossFork },
+    { x: legB.x, y: legB.y, r: LEG_COCK_FOOT.nodeR, foot: true, legR },
   ];
-  // The foot's tapped hole goes into the base plate's own list: this cock is
-  // solved before the plate is cut.
-  BACK_PLATE_HOLES.push({ x: legB.x, y: legB.y, r: COCK_PLATE_TAP_R });
-  const g = G.makeEscapeBridge({
-    chain,
-    thickness: FORK_COCK_T,
-    foot: { headR: COCK_SCREW_HEAD_R, engage: BACK_PLATE_T },
-    // The leg reaches the BASE plate's top face (it spans [z−1, z+1]) —
-    // measured from the slab's underside, where makeEscapeBridge hangs it.
-    footDrop: FORK_COCK_BOT - (BACK_PLATE_Z + BACK_PLATE_T / 2),
-    jewels: [
-      { x: P.fork.x, y: P.fork.y, boreR: forkBore, cbR: forkCbR, depth: forkCbDepth },
-    ],
+  const g = G.makeLegCock({
+    head: { x: P.fork.x, y: P.fork.y, r: bossFork, bore: forkBore, cbR: forkCbR, cbDepth: forkCbDepth, stoneBore: forkBore },
+    foot: { x: legB.x, y: legB.y, ...LEG_COCK_FOOT },
+    halfW: legCockHalfW(bossFork), thickness: FORK_COCK_T,
+    // The foot stands on the BASE plate's top face, measured from the slab's underside.
+    drop: FORK_COCK_BOT - (BACK_PLATE_Z + BACK_PLATE_T / 2), engage: BACK_PLATE_T,
   });
+  // The foot's tapped hole and its pins' go into the base plate's own list: this
+  // cock is solved before the plate is cut.
+  BACK_PLATE_HOLES.push({ x: legB.x, y: legB.y, r: COCK_PLATE_TAP_R }, ...g.userData.steadyPins);
   g.position.set(0, 0, FORK_COCK_BOT + FORK_COCK_T / 2);
   movement.add(g);
   for (const f of g.userData.footScrews)
-    declareFrameJoint({ joint: 'Fork cock ⇄ base plate', clamped: 'fork cock slab', host: 'base plate',
+    declareFrameJoint({ joint: 'Fork cock ⇄ base plate', clamped: 'fork cock', host: 'base plate',
       frame: g, x: f.x, y: f.y, top: f.z, headR: f.headR, headT: f.headT, shank: f.shank, clamp: f.clamp });
   registerExplode(g, FORK_COCK_BOT + FORK_COCK_T / 2, 7);
   registerLabel('Fork cock', g);
-  return { obj: g, chain, legB, legR };
+  return { obj: g, chain, legB, foot: G.legCockFootDiscs(LEG_COCK_FOOT, legB.x, legB.y, legB.a) };
 })();
 // The fork's staff runs UP to the cap's top face, into its jewel. (The
 // escape wheel's staff is grown by addUpperPivot with the rest of the train.)
@@ -12316,7 +12346,11 @@ const WIND_SPUR_SWEPT_R = xyRadiusAbout(windSpur, P.barrel, GW_UNDER_Z, CORRIDOR
 // reporting 3.05 of clearance against a table that did not know the staff
 // was there. Measured in the band, like the transfer wheel and the spur.
 const THIRD_STAFF_R = xyRadiusAbout(thirdArbor, P.third, GW_UNDER_Z, CORRIDOR_Z_BOT);
-const FORK_LEG_SWEPT_R = xyRadiusAbout(forkCock.obj, forkCock.legB, GW_UNDER_Z, CORRIDOR_Z_BOT);   // §314
+// §314, §359 — the fork cock's foot, which stands from the plate up through the whole band and has no vertex inside it
+// (xyRadiusAbout would read the screw's thread instead), so its rows are the foot's own discs; its top is held over the
+// band for that to be what is there.
+if (BACK_PLATE_Z + BACK_PLATE_T / 2 + LEG_COCK_FOOT.footT < GW_UNDER_Z)
+  console.warn(`§359: the fork cock's foot tops out at ${(BACK_PLATE_Z + BACK_PLATE_T / 2 + LEG_COCK_FOOT.footT).toFixed(3)}, inside the low corridor's band (to ${GW_UNDER_Z.toFixed(3)})`);
 // §234 — the rows carry the LINK's plan half-width (`halfW`, W / 2) as an
 // argument rather than a shared constant, so the reset solve, the stop-work
 // solve and the §86 envelope check (at 0) each say which blank they price.
@@ -12335,8 +12369,8 @@ const lowRodObstaclesFor = (p, kw, halfW) => [
   // through the band: at the arrangement's −20° barrel step the hack rod's
   // southern dogleg swung out to it (inspection: Fork cock ⇄ Hack rod
   // FORBIDDEN over the pulled crown) against a table that did not know the
-  // leg was there. Measured in the band, like the third staff (its foot boss).
-  { x: forkCock.legB.x, y: forkCock.legB.y, r: FORK_LEG_SWEPT_R + halfW + CLEAR_MARGIN, what: 'the fork cock’s leg', of: () => forkCock.obj },
+  // leg was there. Its foot, disc by disc: it is long along its pins only.
+  ...forkCock.foot.map((d, k) => ({ x: d.x, y: d.y, r: d.r + halfW + CLEAR_MARGIN, what: 'the fork cock’s leg', of: () => forkCock.obj, lobe: k > 0 })),
   // §85 step C1 — THE GREAT WHEEL, the body this corridor is named after and
   // never contained. The fusee station was represented by the winding SPUR
   // (r ≈ 5.0) because that is what the rod passes beside; the body it passes
@@ -12783,8 +12817,18 @@ function onHackPin(inputs, pivot) {
       return { inputs: hit, k: c / 20 };
     }
   }
-  const k = Math.min(1, ceilingOf(probe) / stroke);
+  let k = Math.min(1, ceilingOf(probe) / stroke);
   if (k === 1) return { inputs, k };
+  // §359 — the ceiling was the POST's probe's, and the pin's own solve may take
+  // the next station along, a hair less coupled (18,000: |K| 0.811 against the
+  // 0.811 it was priced at, the mast 0.01 over the cock). So the pin is asked
+  // of its own station too, and comes in the rest of the way; where the two
+  // solves agree, nothing moves.
+  for (let i = 0; i < 8; i++) {
+    const c = ceilingOf(solveStopWork({ ...reduced(k), warn: () => {} }));
+    if (!(stroke * k > c + 1e-9)) break;
+    k = c / stroke - 1e-4;   // a ten-thousandth of the arm past it, so the steps end inside the ceiling rather than on it
+  }
   return { k, inputs: reduced(k) };
 }
 await breathe(88);
@@ -13460,6 +13504,7 @@ const CORNER_REPORT = [...STOPWORK_CORNERS];
   const zBot = Math.min(ROD_PLANE_Z, ROD2_PLANE_Z) - LINK_T / 2;
   for (const o of lowRodObstaclesFor(P, LOW_ROD_KEYLESS, 0)) {
     if (!o.of) continue;                       // an unnamed row is §86's own debt
+    if (o.lobe) continue;                      // §359: a disc that covers its part only with its neighbours, judged as a union below
     const obj = o.of();
     const measured = o.zAbove === undefined
       ? xyRadiusAbout(obj, o, GW_UNDER_Z, zBot) // in the corridor band
@@ -13469,6 +13514,17 @@ const CORNER_REPORT = [...STOPWORK_CORNERS];
       console.warn(`§86 envelope: the corridor's circle for ${o.what} is ${o.r.toFixed(3)}, `
         + `under the ${measured.toFixed(3)} it measures plus margin ${CLEAR_MARGIN} — need ${need.toFixed(3)}`);
   }
+  // §359 — the fork cock's foot, whose discs cover it only together: every vertex of the foot stands inside one of them,
+  // to the float the vertices are stored in.
+  forkCock.obj.updateWorldMatrix(true, true);
+  const v = new THREE.Vector3(), body = forkCock.obj.getObjectByName('cockBody'), pos = body.geometry.attributes.position;
+  const top = BACK_PLATE_Z + BACK_PLATE_T / 2 + LEG_COCK_FOOT.footT + 1e-6;
+  let out = 0;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(body.matrixWorld);
+    if (v.z < top) out = Math.max(out, Math.min(...forkCock.foot.map((d) => Math.hypot(v.x - d.x, v.y - d.y) - d.r)));
+  }
+  if (out > 1e-5) console.warn(`§359: the fork cock's foot stands ${out.toFixed(5)} outside the discs the corridor holds it by`);
 }
 
 // --- LOW-LINKAGE SWEPT CORRIDOR — the one obstacle model for every LATER
@@ -18168,17 +18224,16 @@ const BALANCE_COCK = (() => {
   for (const p of tqPivots) obstacles.push({ x: p.x, y: p.y, r: p.jewelR * 1.7 });
   for (const h of tqHoles) obstacles.push({ x: h.x, y: h.y, r: h.r });
   for (const s of tqSlots) obstacles.push({ ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, r: s.r });
-  // The escapement bridge's slab shares the cock foot's z band — its
-  // pivot bosses AND the waisted BAR between them (makeEscapeBridge:
-  // half-width = min(r_a, r_b)·0.8). The bar was missing from this list,
+  // The fork cock's slab shares the cock foot's z band — its bosses AND
+  // the ARM between them (legCockHalfW). The bar was missing from this list,
   // and the leg scan promptly stood a leg across it (inspection finding:
   // Balance cock ⇄ Fork cock, leg through the bridge bar's slab band).
-  // A foot node is held off its PAD (TODO 304), which is wider than the node: the cock's leg pads stand on the plate
-  // face beside it, and on stopwork-140 the node's radius left one 0.1284 off the pad, under CLEAR_MARGIN.
-  for (const n of forkCock.chain) obstacles.push({ x: n.x, y: n.y, r: n.foot ? Math.max(n.r, G.bridgeFootPadR(n)) : n.r });
+  // Its foot is held as the boss and the foot on the plate (§359), so this cock's leg pads clear both
+  // (TODO 304: on stopwork-140 the boss's radius alone left a pad 0.1284 off the foot).
+  for (const n of [...forkCock.chain, ...forkCock.foot]) obstacles.push({ x: n.x, y: n.y, r: n.r });
   for (let i = 0; i + 1 < forkCock.chain.length; i++) {
     const a = forkCock.chain[i], b = forkCock.chain[i + 1];
-    obstacles.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, r: Math.min(a.r, b.r) * 0.8 });
+    obstacles.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, r: legCockHalfW(a.r) });
   }
   // The FULL train: the cock's pedestal spans from the base plate to the
   // slab, crossing every wheel band on the way, so each disc's whole
@@ -20523,10 +20578,10 @@ if (PILLAR_TAP_DEPTH > TQ_BOT_Z - STOCK_MIN_U + 1e-9)
 // plate on its own legs and comes up through a window cut in the
 // three-quarter plate" since the three train bridges went, and both cocks the
 // movement already has stand that way (TODO 184 — the frame's one rule for a
-// cock). One foot, one boss, one bar, built by makeEscapeBridge exactly as the
-// fork cock is, with the fork cock's leg (a sleeve round its screw, TODO 184
-// step 2), its screw (COCK_THREAD_D, set by the plate it grips) and its
-// rubbed-in stone. What is derived here, and from what:
+// cock). One piece (§359, makeLegCock) exactly as the fork cock is, with the
+// fork cock's foot (LEG_COCK_FOOT: a sleeve round its screw, the head's sink,
+// two steady pins), its screw (COCK_THREAD_D, set by the plate it grips) and
+// its rubbed-in stone. What is derived here, and from what:
 //
 //  · THE STONE is the plate's (§148: one stone — jewelOuterFor at the staff's
 //    bore), dished 0.1 inside its counterbore as the fork cock's is, with the
@@ -20576,14 +20631,13 @@ if (PILLAR_TAP_DEPTH > TQ_BOT_Z - STOCK_MIN_U + 1e-9)
 const ESCAPE_COCK_T = COCK_T;
 await breathe(364);
 ESCAPE_COCK = await (async () => {
-  const legR = COCK_LEG_BORE_R + STOCK_MIN_U;   // TODO 184 step 2 — the sleeve round the foot screw
-  const nodeR = legR * 1.35, padR = legR * 1.5;  // makeEscapeBridge's foot boss and the pad it lands on
+  const { nodeR, padR } = LEG_COCK_FOOT;   // §359: the boss that sinks the screw's head, and the foot's core on the plate
   const stoneBore = TRAIN_PIVOT_R + PIVOT_BORE_CLEAR;
   const stoneCbR = jewelOuterFor(TRAIN_STAFF_R + PIVOT_BORE_CLEAR) + 0.1;   // the stone dished 0.1 inside
   const bossR = stoneCbR + 0.55;
   const bossBore = TRAIN_STAFF_R + 2 * PIVOT_BORE_CLEAR;
   const cbDepth = ESCAPE_COCK_T * 0.65;
-  const barHW = Math.min(bossR, nodeR) * 0.8;
+  const barHW = legCockHalfW(bossR);
   const T = ESCAPE_COCK_T;
   // 1. The slab's floor, from the arbor the boss stands over and the wheel
   //    rims beside it, read outside their hubs (their upper pivots rise to the
@@ -20765,10 +20819,13 @@ ESCAPE_COCK = await (async () => {
         // widest metal the foot puts on the plate is its PAD (padR, wider than the boss), so the pad is what is held
         // On the round plate the same metal is judged: the PAD, not the node, is what the cut's opening must reveal, so a
         // node held inside rimR left the pad's reveal past the rim and the cut clamped there (the plate-margin law brought
-        // the 14,400 plate in to 41.516 and four bearings, 283–286, clamped).
-        const mPlate = Math.min(rimR - padR - Math.hypot(x, y), formInset(x, y) - padR - PLATE_RIM_MARGIN);
+        // the 14,400 plate in to 41.516 and four bearings, 283–286, clamped). (§359: the boss that sinks the screw's head is
+        // wider than the foot's core now, so the boss and the foot's discs are both held.)
+        const mPlate = Math.min(rimR - nodeR - Math.hypot(x, y), formInset(x, y) - nodeR - PLATE_RIM_MARGIN,
+          legCockFootClear(x, y, a, (px, py, pr) => Math.min(rimR - pr - Math.hypot(px, py), formInset(px, py) - pr - PLATE_RIM_MARGIN)));
         const col = columnClear(x, y);
-        const mColumn = col.c - (padR + CLEAR_MARGIN);
+        let mColumn = col.c - (padR + CLEAR_MARGIN);
+        if (mColumn >= 0 && mPlate >= 0) mColumn = Math.min(mColumn, legCockFootClear(x, y, a, (px, py, pr) => columnClear(px, py).c - pr - CLEAR_MARGIN));
         let barWho = null;
         // The bar is judged BEYOND its boss and short of its foot node: the
         // boss stands over its own wheel's hub, and the node's column is
@@ -20781,6 +20838,9 @@ ESCAPE_COCK = await (async () => {
           // the foot node's shadow first: it is one test, and it closes most of the south
           const sh = shadowClear(x, y, nodeR);
           if (sh < mBar) { mBar = sh; barWho = 'the cut across a covered wheel'; }
+          // §359: the boss is wider than the foot's core, so it is judged in the slab's band on its own radius
+          const bn = barClear(x, y, own, other);
+          if (bn.c - (nodeR + CLEAR_MARGIN) < mBar) { mBar = bn.c - (nodeR + CLEAR_MARGIN); barWho = bn.who; }
           for (let sb = bossR + CLEAR_MARGIN; sb <= reach - nodeR && mBar >= 0; sb += 0.5) {
             const bx = host.x + cs * sb, by = host.y + sn * sb;
             const bc = barClear(bx, by, own, other);
@@ -20834,14 +20894,14 @@ ESCAPE_COCK = await (async () => {
   // 4. The floor, re-measured against the whole plan: nothing under the boss,
   //    the bar or the foot may stand higher than the floor the wheels set.
   const chain = [
-    { x: P.escape.x, y: P.escape.y, r: bossR, bore: bossBore, cbR: stoneCbR, cbDepth },
-    { x: foot.x, y: foot.y, r: nodeR, foot: true, legR },
+    { x: P.escape.x, y: P.escape.y, r: bossR },
+    { x: foot.x, y: foot.y, r: nodeR, foot: true },
   ];
   const underPlan = (x, y) => {
     for (const n of chain) if (Math.hypot(x - n.x, y - n.y) <= n.r + CLEAR_MARGIN) return true;
     for (let i = 0; i + 1 < chain.length; i++) {
       const a = chain[i], b = chain[i + 1];
-      if (stadium(x, y, { ax: a.x, ay: a.y, bx: b.x, by: b.y, r: Math.min(a.r, b.r) * 0.8 + CLEAR_MARGIN }) <= 0) return true;
+      if (stadium(x, y, { ax: a.x, ay: a.y, bx: b.x, by: b.y, r: barHW + CLEAR_MARGIN }) <= 0) return true;
     }
     return false;
   };
@@ -20872,26 +20932,24 @@ ESCAPE_COCK = await (async () => {
       + `(${tallestAt[0].toFixed(2)}, ${tallestAt[1].toFixed(2)}), under ${CLEAR_MARGIN} — a part under the slab's plan the floor's derivation did not read`);
   // 5. The build.
   await breathe(369);
-  const g = G.makeEscapeBridge({
-    chain, thickness: T,
-    foot: { headR: COCK_SCREW_HEAD_R, engage: BACK_PLATE_T },
-    footDrop: BOT - (BACK_PLATE_Z + BACK_PLATE_T / 2),
-    jewels: [
-      { x: P.escape.x, y: P.escape.y, boreR: stoneBore, cbR: stoneCbR, depth: cbDepth },
-    ],
+  const g = G.makeLegCock({
+    head: { x: P.escape.x, y: P.escape.y, r: bossR, bore: bossBore, cbR: stoneCbR, cbDepth, stoneBore },
+    foot: { x: foot.x, y: foot.y, ...LEG_COCK_FOOT },
+    halfW: barHW, thickness: T, drop: BOT - (BACK_PLATE_Z + BACK_PLATE_T / 2),
+    engage: BACK_PLATE_T,
   });
   g.position.set(0, 0, BOT + T / 2);
   movement.add(g);
   for (const f of g.userData.footScrews)
-    declareFrameJoint({ joint: 'Escape cock ⇄ base plate', clamped: 'escape cock slab and leg', host: 'base plate',
+    declareFrameJoint({ joint: 'Escape cock ⇄ base plate', clamped: 'escape cock', host: 'base plate',
       frame: g, x: f.x, y: f.y, top: f.z, headR: f.headR, headT: f.headT, shank: f.shank, clamp: f.clamp });
-  for (const n of chain) if (n.foot) BACK_PLATE_LATE_HOLES.push({ x: n.x, y: n.y, r: COCK_PLATE_TAP_R });
+  BACK_PLATE_LATE_HOLES.push({ x: foot.x, y: foot.y, r: COCK_PLATE_TAP_R }, ...g.userData.steadyPins);
   registerExplode(g, BOT + T / 2, 7);
   registerLabel('Escape cock', g);
   // 6. The pivot: the staff shoulders CLEAR_MARGIN under the stone (endshake),
   //    the pivot runs through the stone's hole to its top — addUpperPivot's
   //    construction with the cock's stone heights in place of the chaton's.
-  const stoneTopZ = BOT + T - G.SEAT_FIT;                          // makeEscapeBridge seats the dish one fit under the face
+  const stoneTopZ = BOT + T - G.SEAT_FIT;                          // the stone sits one fit under the face (geometry.js rubbedInJewel)
   const stoneBotZ = stoneTopZ - Math.max(cbDepth - G.SEAT_FIT, cbDepth * 0.6);
   const addCockPivot = (arbor, station) => {
     const worldTop = boxOf(arbor).max.z;
@@ -53405,8 +53463,7 @@ updateCrownUI();
     sel.dataset.usage = `spec:${row.param}`;
     sel.title = t(row.help);
     const here = row.current(SPEC);
-    for (const [value, label, vphPick] of row.options) {
-      const vph = vphPick && value === here ? SPEC.vph : vphPick;   // §351: a running build prints ITS beat, not the one a pick would set
+    for (const [value, label, vph] of row.options) {
       const o = document.createElement('option');
       o.value = value;   // canonical, never localized (§73)
       o.textContent = vph ? `${t(label)}, ${fmtInt(vph)} A/h` : t(label);   // §73: the rate in the UI locale's digits

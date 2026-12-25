@@ -5241,11 +5241,11 @@ export function freeShapeOf(pts, free = {}) {
 // hull); `margin` M; `rc` the closing radius; `need` the lug flat's half-run;
 // `c` the strap axis; `pins` [[x, y, need]…] points held at their own need.
 // Returns the outline, its area and the measured margin (exact).
-export function fitFreeCase(polys, { margin = PLATE_RIM_MARGIN, rc, need, c, pins = [], ports = [], h = FREE_H } = {}) {
+export function fitFreeCase(polys, { margin = PLATE_RIM_MARGIN, rc, need, c, pins = [], ports = [], h = FREE_H, room = 0 } = {}) {
   let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
   for (const P of polys) for (const [x, y] of P) { if (x < xMin) xMin = x; if (x > xMax) xMax = x; if (y > yMax) yMax = y; if (y < yMin) yMin = y; }
   for (const [x, y, n] of pins) { xMin = Math.min(xMin, x - n); xMax = Math.max(xMax, x + n); yMax = Math.max(yMax, y + n); yMin = Math.min(yMin, y - n); }
-  const pad = margin + rc + 6 * h;
+  const pad = margin + rc + 6 * h + room;   // `room` is asked for below, and only by an outline that reached the edge
   const grid = fieldGrid(Math.min(xMin, c - need - rc), Math.max(xMax, c + need + rc), yMin, yMax, pad, h);
   const { W, H } = grid, X = new Uint8Array(W * H), PIN = new Uint8Array(W * H);
   for (const P of polys) fieldFill(X, grid, P);
@@ -5319,6 +5319,16 @@ export function fitFreeCase(polys, { margin = PLATE_RIM_MARGIN, rc, need, c, pin
   const dS = fieldEdt(S, W, H, h, 1);
   const U = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) U[i] = dS[i] <= rc + h ? 1 : 0;
+  // THE FIELD MUST HOLD THE WHOLE OUTLINE (§359). It is sized from the metal and the pins, and a port's block is
+  // neither: its flat face stands square across the port's strip, so a corner of it can reach past the metal's own
+  // extreme. A set that touches the field's edge has a contour that runs off it, an OPEN loop its reader then closes
+  // with one straight chord — measured on the alarm pusher's port, once the swing opening that had been widening the
+  // field was no longer cut: 62 u of chord through the hack rod's margin, 2.96 where 5 is asked. So an outline at the
+  // edge is fitted again with room, whole closing radii at a time; one that never reaches it is untouched.
+  let atEdge = false;
+  for (let i = 0; i < W && !atEdge; i++) atEdge = !!(U[i] || U[(H - 1) * W + i]);
+  for (let j = 0; j < H && !atEdge; j++) atEdge = !!(U[j * W] || U[j * W + W - 1]);
+  if (atEdge) return fitFreeCase(polys, { margin, rc, need, c, pins, ports, h, room: room + Math.ceil(rc / h) * h });
   const d2 = fieldEdt(U, W, H, h, 0);    // distance to the outside of U
   const f = new Float64Array(W * H);
   for (let i = 0; i < W * H; i++) f[i] = -d2[i];
