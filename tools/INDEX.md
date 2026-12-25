@@ -4,7 +4,7 @@
 
 # The instruments
 
-467 scripts. **336 are ACCEPTANCE tests** — they decide and exit non-zero.
+468 scripts. **337 are ACCEPTANCE tests** — they decide and exit non-zero.
 **131 are REPORTS** — they print and leave the judgement to you. Choosing the wrong kind is how
 a measurement gets mistaken for a verdict.
 
@@ -304,6 +304,7 @@ when a question was asked; the summaries are what it answered.
 | `probe-346-oil-ageing.mjs` | §346 | acceptance | Does the equalisation gate's oil-ageing row (§346, row 23) actually fire, and since §346 landing 2 the row that holds the escapement's band SPLIT (row 24: the pallet faces' sliding a law of muPallet off the solve's contacts, the rest escEff over it)? It boots once, clones the EQUALISATION record, and runs `checkEqualisation` over sabotaged copies of `going.energy.oilAgeing` and `going.energy.palletFaces`, asserting that each is REFUSED and named: the ageing rows not the lubrication map's, an aged coefficient off its band corner, the law no longer declared posed, a sample's swing raised by a degree, every row aged (the whole adverse corner at the interval's end), the late-failing shape (f² in place of f, the samples re-walked consistently), a stage that names no friction row, samples coarser than the reading they serve, a summary that disagrees with its samples; and for the split, one node of the faces' law moved, the frictionless law off the solve's angles, a corner's rest not escEff over its faces, the faces aged linearly in η instead of through their law, the pallet oil not ageing at all (the rest moving with it so the escapement holds escEff, re-walked), and landing 1's upper bound quoted as the pallet oil's share. It also prints the record: the rows that age, the swing fresh and aged in both positions, and the spacing. A gate nobody has watched fire is a comment. ACCEPTANCE: exits non-zero if the unmutated clone is not clean or if any sabotage passes. |
 | `probe-349-usage.mjs` | §349 | acceptance | §349 landing 1 — the usage tally's acceptance probe. Exits non-zero on any failed rule. Every rule has a control: a reading that would pass with the feature broken is not a reading. |
 | `probe-353-seat-blade.mjs` | §353 | acceptance | ACCEPTANCE — IS THE ALARM RELEASE SEAT'S PAD BLADE DRAWN AS THE SPRING ITS ARITHMETIC SAYS, AND IS IT LOCATED SO IT CANNOT SWIVEL? (§353) |
+| `probe-357-bisect-sure.mjs` | §357 | acceptance | DOES THE SHORT BISECTION RETURN THE LONG ONE'S ANSWER, TO THE LAST BIT? — src/bisect-sure.js, held against the plain loop it stands in for. ACCEPTANCE, pure Node, no boot, a few seconds. |
 | `probe-36-apply.mjs` | §36 | acceptance | §36 Apply — the acceptance, and the only place the APPLIED tree is judged. |
 | `probe-50-clutch.mjs` | §50 | report | TODO 50 — the stem clutch, measured in the movement. |
 | `probe-50-coupling.mjs` | §50 | report | Boot test-geometry.html headless and report the build log + a lift-law sanity table. |

@@ -1920,6 +1920,10 @@ and `balanceDriveModel` hands an instrument the very constants the loop steps wi
   number. Long task (3,900) and input ack (3,850) are backstops, because on CI
   the worst of each is always the first composited frame, 1.2–2.3 s by runner.
   A slow dev container can fail those two on a healthy tree; read the held line.
+  **A fixed-length bisection over a MONOTONE function goes through
+  `bisectSure`** (`src/bisect-sure.js`, §357): the same midpoints and the same
+  last bit as the plain loop, with the settled ones not evaluated. A function
+  that is not monotone keeps its plain loop.
   **A seam must be in an ASYNC CONTEXT and at a STATEMENT HEAD.** The module
   body and top-level bare blocks already are; an IIFE has to become
   `await (async () => {…})()`, which six of them did. `await` mid-expression is

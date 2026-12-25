@@ -45,6 +45,8 @@ import * as S from '../vendor/det-math.module.js';
 const isOddInteger = (y) => y % 2 === 1 || y % 2 === -1;   // exact for every double; |y| ≥ 2^53 is even
 function pow(base, exponent) {
   const b = +base, y = +exponent;
+  if (y === 2) return b * b;                 // stdlib's own answers at these two, for every base (signs and
+  if (y === 3) return b * b * b;             // infinities included), before the special cases are asked
   if (y !== y) return NaN;
   if (y === 0) return 1;
   if (b !== b) return NaN;
@@ -99,13 +101,23 @@ function hypot(x, y) {
   return m * Math.sqrt(s);
 }
 
+// atan2 at finite, non-zero arguments is stdlib's last six lines; the special
+// values it asks about first are left to it.
+const PI = 3.141592653589793;
+function atan2(yy, xx) {
+  const y = +yy, x = +xx;
+  if (x - x !== 0 || y - y !== 0 || x === 0 || y === 0) return S.atan2(y, x);
+  const q = S.atan(y / x);
+  return x < 0 ? (q <= 0 ? q + PI : q - PI) : q;
+}
+
 // The installed set: every Math function ECMA-262 leaves implementation-
 // approximated. Each coerces its argument the way the builtin does (unary +,
 // which throws on a BigInt exactly as the builtin's ToNumber does).
 export const DET_MATH = Object.freeze({
   sin: (x) => S.sin(+x), cos: (x) => S.cos(+x), tan: (x) => S.tan(+x),
   asin: (x) => S.asin(+x), acos: (x) => S.acos(+x), atan: (x) => S.atan(+x),
-  atan2: (y, x) => S.atan2(+y, +x),
+  atan2,
   exp: (x) => S.exp(+x), expm1: (x) => S.expm1(+x),
   log: (x) => S.log(+x), log1p: (x) => S.log1p(+x), log2: (x) => S.log2(+x), log10: (x) => S.log10(+x),
   cbrt: (x) => S.cbrt(+x),
