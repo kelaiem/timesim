@@ -1,6 +1,6 @@
 // THE EXPERIMENTAL BUILD GROUP IN A BROWSER: does the panel offer what src/experimental-specs.js declares, show the build it
 // made, ask before a pick changes another setting, and say so when a link asked for something the spec refused?
-// Acceptance (exit 1 on any failure). Chromium, four boots.
+// Acceptance (exit 1 on any failure). Chromium, five boots.
 //
 //   node tools/smoke-experimental-specs.mjs
 //
@@ -11,6 +11,7 @@
 //   2 picking the double barrel asks first, naming the alarm and the beat rate; cancelling leaves the URL and the dropdown
 //   3 accepting reloads into the double barrel's build: the dropdown reads it, the main beat-rate menu shows 36,000 rather
 //     than a blank, and the verdict row stays hidden because nothing was refused
+//   5 picking another of its beats (14,400) says so, builds it, and both menus read it (run before 4)
 //   4 CONTROL — a link asking for ?barrels=2 alone (refused: the alarm is on) shows the dropdown off and the verdict row
 //     naming the refusal; without step 1 of this work the row stayed hidden and this failed
 import { createServer } from 'node:http';
@@ -69,7 +70,7 @@ try {
   // 2 — cancel
   let asked = null;
   page.once('dialog', (dl) => { asked = dl.message(); dl.dismiss(); });
-  await pick(page, 'exp-double-barrel', '2');
+  await pick(page, 'exp-double-barrel', '36000');
   await page.waitForTimeout(300);
   const c = await read(page);
   ok('2 picking the double barrel asks first', !!asked, JSON.stringify(asked));
@@ -78,15 +79,24 @@ try {
 
   // 3 — accept
   page.once('dialog', (dl) => dl.accept());
-  await Promise.all([page.waitForNavigation({ timeout: 60000 }), pick(page, 'exp-double-barrel', '2')]);
+  await Promise.all([page.waitForNavigation({ timeout: 60000 }), pick(page, 'exp-double-barrel', '36000')]);
   await booted(page);
   const a = await read(page);
   const q = new URLSearchParams(a.search);
   ok('3 accepting reloads with the double barrel and its needs', q.get('barrels') === '2' && q.get('vph') === '36000' && q.get('alarm') === '0', a.search);
   ok('3 the double barrel\'s build boots', !a.bootError, a.bootError ?? '');
-  ok('3 its dropdown reads it back', a.rows.find((r) => r.id === 'exp-double-barrel')?.value === '2');
+  ok('3 its dropdown reads it back', a.rows.find((r) => r.id === 'exp-double-barrel')?.value === '36000');
   ok('3 the main beat-rate menu shows 36,000, not a blank', a.vph === '36000' && /36/.test(a.vphText), `${a.vph} '${a.vphText}'`);
   ok('3 nothing was refused, so the verdict row stays hidden', a.verdict === null, a.verdict ?? '');
+
+  // 5 — the double barrel's beats: from 36,000 to 14,400 (the default beat, so its key leaves the URL), read back as itself
+  let asked5 = null;
+  page.once('dialog', (dl) => { asked5 = dl.message(); dl.accept(); });
+  await Promise.all([page.waitForNavigation({ timeout: 60000 }), pick(page, 'exp-double-barrel', '14400')]);
+  await booted(page);
+  const e = await read(page), qe = new URLSearchParams(e.search);
+  ok('5 picking the 14,400 double barrel names the beat and builds it', /14/.test(asked5 ?? '') && qe.get('barrels') === '2' && !qe.has('vph') && qe.get('alarm') === '0', `${JSON.stringify(asked5)} ${e.search}`);
+  ok('5 its dropdown and the beat-rate menu both read 14,400', e.rows.find((r) => r.id === 'exp-double-barrel')?.value === '14400' && e.vph === '14400', `${e.rows[0].value} ${e.vph}`);
 
   // 4 — control: a refused request
   await page.goto(`${BASE}?trial=1&sync=0&barrels=2`);

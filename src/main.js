@@ -53290,8 +53290,7 @@ updateCrownUI();
     sel.dataset.usage = `spec:${row.param}`;
     sel.title = t(row.help);
     const here = row.current(SPEC);
-    for (const [value, label, vphPick] of row.options) {
-      const vph = vphPick && value === here ? SPEC.vph : vphPick;   // §351: a running build prints ITS beat, not the one a pick would set
+    for (const [value, label, vph] of row.options) {
       const o = document.createElement('option');
       o.value = value;   // canonical, never localized (§73)
       o.textContent = vph ? `${t(label)}, ${fmtInt(vph)} A/h` : t(label);   // §73: the rate in the UI locale's digits
