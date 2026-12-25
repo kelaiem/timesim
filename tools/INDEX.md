@@ -4,7 +4,7 @@
 
 # The instruments
 
-471 scripts. **340 are ACCEPTANCE tests** — they decide and exit non-zero.
+472 scripts. **341 are ACCEPTANCE tests** — they decide and exit non-zero.
 **131 are REPORTS** — they print and leave the judgement to you. Choosing the wrong kind is how
 a measurement gets mistaken for a verdict.
 
@@ -306,6 +306,7 @@ when a question was asked; the summaries are what it answered.
 | `probe-353-seat-blade.mjs` | §353 | acceptance | ACCEPTANCE — IS THE ALARM RELEASE SEAT'S PAD BLADE DRAWN AS THE SPRING ITS ARITHMETIC SAYS, AND IS IT LOCATED SO IT CANNOT SWIVEL? (§353) |
 | `probe-357-bisect-sure.mjs` | §357 | acceptance | DOES THE SHORT BISECTION RETURN THE LONG ONE'S ANSWER, TO THE LAST BIT? — src/bisect-sure.js, held against the plain loop it stands in for. ACCEPTANCE, pure Node, no boot, a few seconds. |
 | `probe-358-saved-answers.mjs` | §358 | acceptance | DOES A RELEASE THAT READS ITS SAVED ANSWERS OPEN THE SAME WATCH, AND IS A WRONG ANSWER CAUGHT? — src/answer-tape.js and tools/saved-answers.mjs. ACCEPTANCE, native boots only (no browser), about a minute and a half. |
+| `probe-359-one-piece-cocks.mjs` | §359 | acceptance | §359 — ARE THE ESCAPE COCK AND THE FORK COCK EACH ONE PIECE, AND CAN EITHER TURN? Each used to be five solids standing in one another (a pivot boss, a bar, a foot boss, a leg and a pad) held to the plate by one screw, which clamps a cock and does not stop it swinging about itself. |
 | `probe-36-apply.mjs` | §36 | acceptance | §36 Apply — the acceptance, and the only place the APPLIED tree is judged. |
 | `probe-50-clutch.mjs` | §50 | report | TODO 50 — the stem clutch, measured in the movement. |
 | `probe-50-coupling.mjs` | §50 | report | Boot test-geometry.html headless and report the build log + a lift-law sanity table. |
