@@ -11464,7 +11464,7 @@ export const HAND_RING_FLATS = Math.cos(Math.PI / (2 * HAND_RING_SEG));
 // blade root is bridged to its pipe by real metal (TODO 120: each central
 // hand was two bodies posing as one).
 export function makeHand({ length, kind, boreR = 0, bossR: bossROverride = null, bossH: bossHOverride = null,
-  namePrefix = null, subdial = false, halfWidth = null, pipe = null, slider = false, widthLength = null }) {
+  namePrefix = null, subdial = false, halfWidth = null, pipe = null, slider = false, widthLength = null, slot = null }) {
   // §94 — namePrefix NAMES this hand's four meshes. inspect.js couples by
   // `.name`, and an unnamed mesh only has an index label, which no
   // EXPECTED_CONTACT_FLOORS row can select — so a hand whose contacts a
@@ -11544,8 +11544,8 @@ export function makeHand({ length, kind, boreR = 0, bossR: bossROverride = null,
     // at ±openR, so the blade carries no metal inside the bore (each run's end
     // face is nearest the axis at (0, ±openR): on the bore polygon's vertex
     // circle, outside its flats).
-    const run = (y0, depth, suffix) => {
-      const geo = new THREE.ExtrudeGeometry(sec, {
+    const run = (y0, depth, suffix, shape = sec) => {
+      const geo = new THREE.ExtrudeGeometry(shape, {
         depth, bevelEnabled: false, curveSegments: 12,
       });
       // extrusion axis → local +Y (hand length), section +y → local +Z (viewer)
@@ -11556,7 +11556,27 @@ export function makeHand({ length, kind, boreR = 0, bossR: bossROverride = null,
       if (namePrefix) m.name = `${namePrefix}${suffix}`;
       return m;
     };
-    const body = openR > 0 ? run(openR, length - tipLen - openR, 'Body') : run(-tail, bodyLen, 'Body');
+    // §325 landing 17 — a SLOT through the blade ({ y0, y1, half }), for a pin that passes down through a tongs hand's arm
+    // (makeTongsHand's camPin). The blade is whole either side of it and, along it, the two strips the slot leaves: the
+    // section cut at x = ±half, the flute's curve split there exactly (de Casteljau), so no surface moves.
+    const slotted = () => {
+      const t1 = (1 - slot.half / halfW) / 2, keelAt = (x) => -rBase + (x / halfW) * (apothem + rBase);
+      const strip = (sg) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(sg * slot.half, keelAt(slot.half));
+        sh.lineTo(sg * halfW, apothem);
+        sh.quadraticCurveTo(sg * halfW * (1 - t1), apothem + 2 * crown * t1, sg * slot.half, apothem + 4 * crown * t1 * (1 - t1));
+        sh.closePath();
+        return sh;
+      };
+      const grpB = new THREE.Group();
+      grpB.add(run(openR, slot.y0 - openR, 'Body'), run(slot.y1, length - tipLen - slot.y1, 'Body'),
+        run(slot.y0, slot.y1 - slot.y0, 'Body', strip(1)), run(slot.y0, slot.y1 - slot.y0, 'Body', strip(-1)));
+      return grpB;
+    };
+    if (slot && !(openR > 0 && slot.y0 > openR && slot.y1 < length - tipLen && halfW - slot.half >= STOCK_MIN_U))
+      throw new Error(`makeHand: the slot ${slot.y0.toFixed(2)}..${slot.y1.toFixed(2)} (half ${slot.half.toFixed(3)}) does not stand inside a piped blade with §50's floor either side`);
+    const body = slot ? slotted() : openR > 0 ? run(openR, length - tipLen - openR, 'Body') : run(-tail, bodyLen, 'Body');
     // 'Rear', not 'Tail': mesh names are GLOBAL keys (STOCK_KIND_BY_MESH), and
     // the alarm HAMMER already owns `alarmTail`.
     if (openR > 0) grp.add(run(-tail, tail - openR, 'Rear'));
@@ -11792,13 +11812,18 @@ export function makeSlideHand({ length, kind, namePrefix, pipe, widthLength, ext
 // `g.userData.tongs.pose(rot, bearing)`; every transform below is a rigid move of a rigid part. The tip is the LAST MID
 // PIVOT, on the axis: the last cell's bars are half bars meeting at it, so the tip needs no closing rail pair (no bridge, no
 // centring debt) and the lattice stays narrow.
-export function makeTongsHand({ geo, length, kind, namePrefix, pipe, widthLength, tipExt }) {
-  const arm = makeHand({ length, kind, namePrefix, pipe, widthLength });
+// `camPin` ({ rMin, rMax, zLo }, §325 landing 17) turns the drive over: the first mid pivot's pin goes DOWN, through a slot in the
+// arm as long as its travel, to a cam UNDER the hand (makeDialCam), and nothing stands above the lattice but the blade.
+export function makeTongsHand({ geo, length, kind, namePrefix, pipe, widthLength, tipExt, camPin = null }) {
+  const slotHalf = STOCK_MIN_U / 2 + PIVOT_BORE_CLEAR;                  // the pin's running fit, the cam groove's own half-width
+  const arm = makeHand({ length, kind, namePrefix, pipe, widthLength,
+    slot: camPin && { y0: camPin.rMin - slotHalf, y1: camPin.rMax + slotHalf, half: slotHalf } });
   const T = STOCK_MIN_U, top = arm.userData.topRise, { n, ell, yb } = geo;
   const PIN = STOCK_MIN_U / 2, EYE = PIN + PIVOT_BORE_CLEAR + STOCK_MIN_U, W = STOCK_MIN_U;
   const plateLo = top, plateHi = plateLo + T;                          // stands ON the arm's top face (the cannon nose ends flush with it: a seat any deeper would be inside the nose)
   const zA = plateHi + CLEAR_MARGIN, zB = zA + T + CLEAR_MARGIN, zC = zB + T + CLEAR_MARGIN;   // plane bottoms
-  const zTop = zC + 2 * T;                                              // the cam: walls T + roof T above layer B
+  // the top: a cam above (walls T + roof T over layer B), or with the cam below only layer C, whose blade is the thicker member
+  const zTop = zC + (camPin ? Math.max(T, arm.userData.floorDrop + arm.userData.topRise) : 2 * T);
   const matBar = MATS.bluedHand, matPin = MATS.steel;
   const g = new THREE.Group(); g.name = `${namePrefix}Tongs`;
   const slotPlate = (halfX, yc, halfY, h0, h1, z0, name) => {         // a plate with two transverse slots for pins at ±h0..±h1
@@ -11838,7 +11863,7 @@ export function makeTongsHand({ geo, length, kind, namePrefix, pipe, widthLength
     const lo = k === 0 ? plateLo : zA, hi = zB + T;
     rail.push([pinMesh(lo, hi, `${namePrefix}TongsPin`), pinMesh(lo, hi, `${namePrefix}TongsPin`)]);
   }
-  for (let k = 0; k < n; k++) mid.push(pinMesh(zA, k === n - 1 ? zC + T : k === 0 ? zC + T - CLEAR_MARGIN : zB + T, `${namePrefix}TongsPin`));   // first mid rises to the cam; the LAST carries the tip plate
+  for (let k = 0; k < n; k++) mid.push(pinMesh(k === 0 && camPin ? camPin.zLo : zA, k === n - 1 ? zC + T : k === 0 && !camPin ? zC + T - CLEAR_MARGIN : zB + T, `${namePrefix}TongsPin`));   // first mid rises to the cam (or, camPin, goes down to it); the LAST carries the tip plate
   // the tip bridge and the blade (layer C)
   const bridge = new THREE.Group(); bridge.name = `${namePrefix}TongsBridge`;
   { const tipPlate = new THREE.Mesh(eyeGeo.clone(), matBar); tipPlate.position.z = zC + T / 2; tipPlate.name = `${namePrefix}TongsTipPlate`; bridge.add(tipPlate); }   // one body with the last mid pin (riveted)
@@ -11849,7 +11874,11 @@ export function makeTongsHand({ geo, length, kind, namePrefix, pipe, widthLength
   g.add(bridge);
   arm.add(g);
   const sec = { name: 'tongs', rIn: 0, rOut: geo.yb + (2 * n - 1) * Math.sqrt(ell * ell - hMin * hMin) + tipExt + blade.userData.rBase, zLo: plateLo, zHi: zTop };
-  arm.userData.sections = [...arm.userData.sections, sec];
+  // Under another hand (camPin) the hand above may hang its pipe INSIDE the lattice's inner reach, so the base plate and the
+  // lattice are stacked as the two annuli they are: the plate from its near edge, the lattice from its nearest eye in any pose.
+  arm.userData.sections = [...arm.userData.sections, ...(camPin ? [
+    { ...sec, name: 'tongs base', rIn: yb - EYE - 0.3, rOut: Math.hypot(halfX, yb + EYE + 0.3), zHi: plateHi },
+    { ...sec, rIn: Math.hypot(hMin, yb) - EYE, zLo: zA }] : [sec])];
   arm.userData.tongs = { geo, bars, rail, mid, bridge, zA, zB, zC, zTop, plateLo, tipExt, PIN, EYE, T,
     // place every rigid part for rail half-width h
     place(h) {
@@ -11874,6 +11903,28 @@ export function makeTongsHand({ geo, length, kind, namePrefix, pipe, widthLength
 // on: bore = the stud's radius) and three spokes carry the band; they stand INSIDE it, where nothing but the pin moves.
 // Offsets are taken along the curve's normal at each vertex (no miter scaling: the groove is 0.21 off its centre).
 export function makeSlideCam({ r, zLo, studR, namePrefix = 'slideCam', decimate = 3 }) {
+  const { T, GH, WALL, N, band } = grooveBands(r, decimate);
+  const g = new THREE.Group(); g.name = namePrefix;
+  const mat = MATS.steel;
+  g.add(band(-(GH + WALL), -GH, zLo, `${namePrefix}Band`, mat), band(GH, GH + WALL, zLo, `${namePrefix}Band`, mat),
+    band(-(GH + WALL), GH + WALL, zLo + T, `${namePrefix}Roof`, mat));
+  const hubR = studR + WALL + 0.5, hub = new THREE.Shape(); hub.absarc(0, 0, hubR, 0, Math.PI * 2, false);
+  const bore = new THREE.Path(); bore.absarc(0, 0, studR, 0, Math.PI * 2, true); hub.holes.push(bore);
+  const hubM = new THREE.Mesh(new THREE.ExtrudeGeometry(hub, { depth: 2 * T, bevelEnabled: false, curveSegments: 24 }), mat); hubM.position.z = zLo; hubM.name = `${namePrefix}Hub`;
+  g.add(hubM);
+  for (const deg of [90, 210, 330]) {
+    const a = (deg * Math.PI) / 180, i = Math.round((deg / 360) * N) % N, len = r[i] - GH - WALL - hubR + 0.05;
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(len, 2 * WALL, 2 * T), mat);
+    sp.position.set(Math.cos(a) * (hubR - 0.05 + len / 2), Math.sin(a) * (hubR - 0.05 + len / 2), zLo + T); sp.rotation.z = a; sp.name = `${namePrefix}Spoke`;
+    g.add(sp);
+  }
+  g.userData = { zLo, zHi: zLo + 2 * T, rMax: Math.max(...r) + GH + WALL, hubR };
+  return g;
+}
+
+// The groove's metal, shared by the two cams: `band(dIn, dOut, z0, name, mat, depth)` extrudes the strip between two offsets of the
+// groove's centre line.
+function grooveBands(r, decimate) {
   const T = STOCK_MIN_U, PIN = STOCK_MIN_U / 2, GH = PIN + PIVOT_BORE_CLEAR, WALL = STOCK_MIN_U;
   const N = r.length, pts = [];
   for (let i = 0; i < N; i += decimate) { const a = (i / N) * 2 * Math.PI; pts.push([r[i] * Math.cos(a), r[i] * Math.sin(a)]); }
@@ -11901,26 +11952,34 @@ export function makeSlideCam({ r, zLo, studR, namePrefix = 'slideCam', decimate 
     throw new Error('makeSlideCam: an offset ring would not untangle');
   };
   const loop = (q) => { const sh = new THREE.Shape(); sh.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) sh.lineTo(q[i][0], q[i][1]); sh.closePath(); return sh; };
-  const band = (dIn, dOut, z0, name, mat) => {
+  const band = (dIn, dOut, z0, name, mat, depth = T) => {
     const sh = loop(untangle(offset(dOut))), hole = new THREE.Path(), q = untangle(offset(dIn)).reverse();
     hole.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) hole.lineTo(q[i][0], q[i][1]); hole.closePath(); sh.holes.push(hole);
-    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: false }), mat); m.position.z = z0; m.name = name; return m;
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }), mat); m.position.z = z0; m.name = name; return m;
   };
+  return { T, GH, WALL, N, band };
+}
+
+// §325 landing 17 — THE HOUR HAND'S CAM: the same groove opening UPWARD, standing on the dial instead of hanging from a stud, because
+// no fixed stud can reach the hour layer (the cannon pinion's nose and the hour tube both turn between it and the hand). A closed
+// ring: two walls and a floor under them, on feet planted in the dial's sheet, so it bridges the sub-dial wells as a bridge does and
+// the dial itself stays uncut. `zTop` is the walls' top, `zFace` the dial's face, `feet` the azimuths (deg) the caller found on
+// plain dial; `wallH` and the pin that enters it are the caller's one number (DIAL_CAM_WALL_H).
+export const DIAL_CAM_WALL_H = 2 * STOCK_MIN_U;   // the pin runs CLEAR_MARGIN off the floor, so it engages 1.5x its own diameter
+export const DIAL_CAM_FOOT_R = STOCK_MIN_U;       // a foot Ø two floors, inside the ring's own width
+export function makeDialCam({ r, zTop, zFace, bury, feet, namePrefix = 'hourCam', decimate = 3 }) {
+  const { T, GH, WALL, N, band } = grooveBands(r, decimate), mat = MATS.steel;
+  const zWall = zTop - DIAL_CAM_WALL_H, zFloor = zWall - T;
   const g = new THREE.Group(); g.name = namePrefix;
-  const mat = MATS.steel;
-  g.add(band(-(GH + WALL), -GH, zLo, `${namePrefix}Band`, mat), band(GH, GH + WALL, zLo, `${namePrefix}Band`, mat),
-    band(-(GH + WALL), GH + WALL, zLo + T, `${namePrefix}Roof`, mat));
-  const hubR = studR + WALL + 0.5, hub = new THREE.Shape(); hub.absarc(0, 0, hubR, 0, Math.PI * 2, false);
-  const bore = new THREE.Path(); bore.absarc(0, 0, studR, 0, Math.PI * 2, true); hub.holes.push(bore);
-  const hubM = new THREE.Mesh(new THREE.ExtrudeGeometry(hub, { depth: 2 * T, bevelEnabled: false, curveSegments: 24 }), mat); hubM.position.z = zLo; hubM.name = `${namePrefix}Hub`;
-  g.add(hubM);
-  for (const deg of [90, 210, 330]) {
-    const a = (deg * Math.PI) / 180, i = Math.round((deg / 360) * N) % N, len = r[i] - GH - WALL - hubR + 0.05;
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(len, 2 * WALL, 2 * T), mat);
-    sp.position.set(Math.cos(a) * (hubR - 0.05 + len / 2), Math.sin(a) * (hubR - 0.05 + len / 2), zLo + T); sp.rotation.z = a; sp.name = `${namePrefix}Spoke`;
-    g.add(sp);
+  g.add(band(-(GH + WALL), -GH, zWall, `${namePrefix}Band`, mat, DIAL_CAM_WALL_H), band(GH, GH + WALL, zWall, `${namePrefix}Band`, mat, DIAL_CAM_WALL_H),
+    band(-(GH + WALL), GH + WALL, zFloor, `${namePrefix}Floor`, mat));
+  for (const deg of feet) {
+    const a = (deg * Math.PI) / 180, R = r[((Math.round((deg / 360) * N) % N) + N) % N], z0 = zFace - bury;
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(DIAL_CAM_FOOT_R, DIAL_CAM_FOOT_R, zFloor - z0, 16), mat);
+    f.rotation.x = Math.PI / 2; f.position.set(R * Math.cos(a), R * Math.sin(a), (zFloor + z0) / 2); f.name = `${namePrefix}Foot`;
+    g.add(f);
   }
-  g.userData = { zLo, zHi: zLo + 2 * T, rMax: Math.max(...r) + GH + WALL, hubR };
+  g.userData = { zTop, zWall, zFloor, rMin: Math.min(...r) - GH - WALL, rMax: Math.max(...r) + GH + WALL, feet };
   return g;
 }
 
