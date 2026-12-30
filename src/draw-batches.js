@@ -11,6 +11,10 @@
 // on the solid layer, not mirrored. Anything else (a hairspring's next frame, a part flashing with its sound, a plate
 // gone to glass) draws itself that frame, and returns when it matches again. So a change this file has never heard of
 // costs calls, not a wrong picture.
+//
+// A part with a finish laid exactly in its own surface (the dial plate under its printing) says `userData.drawAlone` and
+// is never copied: a batch multiplies the part's place in on the graphics card in single precision, the finish has it
+// multiplied in on the processor in double, and one plane rounded two ways is two planes, crossing.
 import * as THREE from 'three';
 
 // Copying is spread over the first frames, a slice of each: a 60 Hz frame is 16.7 ms and a stall shows at a dropped one,
@@ -39,6 +43,7 @@ export function createDrawBatches(scene, camera, root) {
       const g = o.geometry, m = o.material;
       // Glass is drawn back to front, part against part, which one call per material cannot keep.
       if (m.transparent || m.transmission > 0 || o.renderOrder !== 0 || o.morphTargetInfluences) return;
+      if (o.userData.drawAlone) return;
       if (!g.index || !g.attributes.position || g.drawRange.start !== 0 || g.drawRange.count !== Infinity) return;
       if (o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return;
       const shape = Object.keys(g.attributes).sort().map((k) => { const a = g.attributes[k]; return a.isInterleavedBufferAttribute ? null : `${k}${a.itemSize}${a.array.constructor.name}${a.normalized}`; });

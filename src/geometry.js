@@ -10912,6 +10912,9 @@ export function makeDial({
     });
     const body = new THREE.Mesh(mergeGeos(parts, partNames), sapphire ? MATS.sapphire : MATS.brass); // §3: the plate's matter
     body.name = 'dialPlate';
+    // The printing lies in this plate's own planes, so the two tie on depth only while both are placed by the same
+    // arithmetic (FINISH_ORDER). A batch places its parts by another, and the brass then shows through the print.
+    body.userData.drawAlone = true;
     g.add(body);
   }
   // Slight raised chapter ring for depth — applied on the front flat, so it
