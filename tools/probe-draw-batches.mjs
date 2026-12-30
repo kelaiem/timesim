@@ -13,7 +13,12 @@
 //   calls    the live draw takes under a third of the calls, and stands in for most of the parts
 //   picture  every case within LIMIT
 //   scene    nothing is left behind: no batch in the scene, every part's layer its own
-//   control  the brushed grain read off the batch's place instead of the part's must break LIMIT
+//   control  the brushed grain read off the batch's place instead of the part's must break LIMIT, and so must the dial
+//            plate put back in its batch: its printing lies in the plate's own plane, and brass showed through it
+//
+// The page opens with x-ray OFF, and that is part of the measurement: a part that is glass while the copies are made is
+// never copied, so a page opened with x-ray on (the default) draws the dial plate by itself and cannot see that fault.
+// Nor can a view straight at the dial, where the two roundings agree; hence the dial at an angle.
 //
 // `--json FILE` writes the numbers.
 import { createServer } from 'node:http';
@@ -26,15 +31,21 @@ const { chromium } = await import(join(ROOT, 'tools/node_modules/playwright/inde
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const LIMIT = 0.001;   // share of pixels further than LEVELS from the reference
 const LEVELS = 2;      // of 255: under it is the rounding of one shading, not another surface
-const BROKEN = [['mat4 partMatrix = modelMatrix * batchingMatrix;', 'mat4 partMatrix = modelMatrix;']];
+const BROKEN = {
+  grain: ['/src/materials.js', 'mat4 partMatrix = modelMatrix * batchingMatrix;', 'mat4 partMatrix = modelMatrix;'],
+  dial: ['/src/draw-batches.js', 'if (o.userData.drawAlone) return;', ''],
+};
+const DIAL_CASES = ['the dial at an angle', 'the dial at an angle, x-ray switched on and off'];
 const serve = async (blind) => {
   const srv = createServer(async (q, r) => {
     try {
       const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
       let d = await readFile(join(ROOT, p === '/' ? 'index.html' : p));
-      if (blind && p === '/src/materials.js') {
+      if (blind && p === BROKEN[blind][0]) {
+        const [file, a, b] = BROKEN[blind];
         d = d.toString();
-        for (const [a, b] of BROKEN) { if (d.split(a).length !== 2) throw new Error(`control: "${a}" is not in materials.js once`); d = d.replace(a, b); }
+        if (d.split(a).length !== 2) throw new Error(`control: "${a}" is not in ${file} once`);
+        d = d.replace(a, b);
       }
       r.writeHead(200, { 'content-type': MIME[extname(p)] ?? 'application/octet-stream' }).end(d);
     } catch (e) { if (blind && /control:/.test(e.message)) { console.error(e.message); process.exit(1); } r.writeHead(404).end(); }
@@ -80,7 +91,8 @@ async function drive({ half, only, LEVELS }) {
   const home = [C.camera.position.clone(), C.controls.target.clone()], back = () => { C.camera.position.copy(home[0]); C.controls.target.copy(home[1]); C.controls.update(); };
   let mesh = null; unit('Balance').traverse((o) => { if (!mesh && o.isMesh && o.material.color) mesh = o; });
   const own = mesh.material, colour = own.color.clone(), xray = document.getElementById('btn-xray'), tau = C.tau;
-  let glassed = false; const setXray = (on) => { if (on !== glassed) { xray.click(); glassed = on; } };
+  const glassed = () => xray.dataset.state === 'on', setXray = (on) => { if (on !== glassed()) xray.click(); };
+  out.openedGlassed = glassed();
   // Every case starts from the opening view, so none rests on the one before it. Exploding and closing EASE, so the frames
   // that carry them are run with the draw held off.
   const ease = () => { const d = G.draw; G.draw = () => false; for (let i = 0; i < 60; i++) C.advanceFrame(0.05); G.draw = d; };
@@ -95,9 +107,12 @@ async function drive({ half, only, LEVELS }) {
   look('the opening view', () => {});
   look('the balance close to', close);
   look('the dial side', () => near('Balance', 0, 0, -120));
+  const atAngle = () => { const p = unit('Dial').getWorldPosition(C.camera.position.clone()); C.controls.target.copy(p); C.camera.position.set(p.x + 40, p.y + 30, p.z - 90); C.controls.update(); };
+  look('the dial at an angle', atAngle);
   look('2.05 s on, every train turned', () => C.setPose({ tau: tau + 2.05 }));
   look('exploded', () => C.setExplode(0.6));
   look('x-ray', () => setXray(true));
+  look('the dial at an angle, x-ray switched on and off', () => { setXray(true); G.draw(); setXray(false); atAngle(); });
   look('a unit hidden', () => { close(); unit('Balance').visible = false; });
   look('a part flashing on a material of its own', () => { close(); mesh.material = own.clone(); mesh.material.emissive.setRGB(0.6, 0.5, 0.2); });
   look('a shared material recoloured', () => { close(); own.color.setRGB(0.9, 0.3, 0.2); });
@@ -116,22 +131,24 @@ const boot = async (blind, job) => {
   const page = await browser.newPage({ viewport: { width: 640, height: 480 } }), errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
   try {
-    await page.goto(`http://127.0.0.1:${srv.address().port}/index.html?trial=1&hud=0&sync=0&scale=1&schematic=0`);
+    await page.goto(`http://127.0.0.1:${srv.address().port}/index.html?trial=1&hud=0&sync=0&scale=1&schematic=0&xray=0`);
     await page.waitForFunction(() => window.__clock?.drawGate?.stats.drawn > 0 || window.__bootError, null, { timeout: 240000 });
     return { ...(await page.evaluate(drive, job)), errs, seconds: (Date.now() - t0) / 1000 };
   } finally { await browser.close(); srv.close(); }
 };
-// Three browsers at once: a full draw takes seconds on a host with no GPU.
-const jobs = [boot(false, { half: 0, LEVELS }), boot(false, { half: 1, LEVELS }), boot(true, { only: ['the opening view', 'the balance close to'], LEVELS })];
-const [a, b, broken] = await Promise.all(jobs);
+// Four browsers at once: a full draw takes seconds on a host with no GPU.
+const jobs = [boot(false, { half: 0, LEVELS }), boot(false, { half: 1, LEVELS }), boot('grain', { only: ['the opening view', 'the balance close to'], LEVELS }), boot('dial', { only: DIAL_CASES, LEVELS })];
+const [a, b, broken, brass] = await Promise.all(jobs);
 const cases = [...a.cases, ...b.cases], errs = [...a.errs, ...b.errs], pct = (x) => `${(x * 100).toFixed(4)}%`;
-const j = process.argv.indexOf('--json'); if (j > 0) await writeFile(process.argv[j + 1], JSON.stringify({ a, b, broken }, null, 1));
-console.log(`      pages took ${[a, b, broken].map((x) => x.seconds.toFixed(0)).join(' / ')} s; copying took ${a.copy.total.toFixed(0)} ms over ${a.copy.frames} frames, ${a.copy.worst.toFixed(1)} ms at worst, ${(a.bytes / 1048576).toFixed(0)} MB; a running frame is ${a.running} calls`);
+const j = process.argv.indexOf('--json'); if (j > 0) await writeFile(process.argv[j + 1], JSON.stringify({ a, b, broken, brass }, null, 1));
+console.log(`      pages took ${[a, b, broken, brass].map((x) => x.seconds.toFixed(0)).join(' / ')} s; copying took ${a.copy.total.toFixed(0)} ms over ${a.copy.frames} frames, ${a.copy.worst.toFixed(1)} ms at worst, ${(a.bytes / 1048576).toFixed(0)} MB; a running frame is ${a.running} calls`);
 ok(errs.length === 0 && a.warns + b.warns === 0, `boot: ${errs.length} page errors, ${a.warns + b.warns} warnings${errs.length ? `: ${errs[0]}` : ''}`);
-ok(cases.length === 10, `${cases.length} of 10 cases ran`);
+ok(cases.length === 12, `${cases.length} of 12 cases ran`);
+ok([a, b, broken, brass].every((x) => x.openedGlassed === false), 'every page opened with x-ray off, so the dial plate was there to copy');
 const solid = cases.filter((c) => c.full > 0);
 ok(a.multiDraw && a.state.ready && solid.length === cases.length && solid.every((c) => c.live < c.full / 3), `calls: ${cases[0].live} against ${cases[0].full}; ${a.state.parts} parts in ${a.state.batches} batches`);
 for (const c of cases) ok(c.share <= LIMIT && c.clean, `picture: ${c.name}: ${pct(c.share)} of pixels differ (limit ${pct(LIMIT)}), ${c.live} calls against ${c.full}${c.clean ? '' : ', THE SCENE WAS LEFT CHANGED'}`);
 ok(broken.cases.length === 2 && broken.cases.every((c) => c.share > LIMIT), `control: the grain read off the batch is caught (${broken.cases.map((c) => `${c.name} ${pct(c.share)}`).join(', ')})`);
+ok(brass.cases.length === 2 && brass.cases.every((c) => c.share > LIMIT), `control: the dial plate in its batch is caught (${brass.cases.map((c) => `${c.name} ${pct(c.share)}`).join(', ')})`);
 console.log(fails.length ? `\n${fails.length} FAILED` : '\nall passed');
 process.exit(fails.length ? 1 : 0);
